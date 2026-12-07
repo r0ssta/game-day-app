@@ -153,8 +153,13 @@ export function hasTeamBoxScoreTotals(totals: TeamBoxScoreTotals): boolean {
   return hasTeamShotSaveTotals(totals) || totals.homeGoals + totals.awayGoals > 0
 }
 
-export function formatTeamShotSaveLine(totals: TeamShotSaveTotals): string {
-  return `Shots ${totals.homeShots}–${totals.awayShots} · Saves ${totals.homeSaves}–${totals.awaySaves} · Corners ${totals.homeCorners}–${totals.awayCorners}`
+export function formatTeamShotSaveLine(
+  totals: TeamShotSaveTotals,
+  options?: { showCorners?: boolean },
+): string {
+  const shots = `Shots ${totals.homeShots}–${totals.awayShots} · Saves ${totals.homeSaves}–${totals.awaySaves}`
+  if (options?.showCorners === false) return shots
+  return `${shots} · Corners ${totals.homeCorners}–${totals.awayCorners}`
 }
 
 export type NamedTeamBoxScoreRow = {

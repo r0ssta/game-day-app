@@ -31,16 +31,22 @@ import {
   isTeamRole,
 } from '@/lib/staff-roles'
 import {
-  AGE_GROUPS,
-  type AgeGroup,
   ageGroupFormatHint,
+  ageGroupLabel,
+  ageGroupsForVenue,
+  defaultAgeGroupForVenue,
   defaultTeamNameForAgeGroup,
   formatForAgeGroup,
   formatTeamDisplayName,
   isAgeGroup,
   normalizeAgeGroup,
+  normalizeVenue,
   stripAgeGroupFromTeamName,
+  venueForAgeGroup,
+  type AgeGroup,
+  type Venue,
 } from '@/lib/age-groups'
+import { VenueBadge, VenueToggle } from '@/components/VenueToggle'
 import { parseEmail } from '@/lib/email'
 import {
   cancelStaffInvite,
@@ -149,6 +155,7 @@ type ClubAdminScreenProps = {
     name: string
     startsOn: string | null
     endsOn: string | null
+    venue: Venue
   }) => Promise<unknown>
   onUpdateSeason: (
     seasonId: string,
@@ -156,8 +163,10 @@ type ClubAdminScreenProps = {
       name: string
       startsOn: string | null
       endsOn: string | null
+      venue: Venue
     },
   ) => Promise<unknown>
+  onSeasonHasMatches?: (seasonId: string) => Promise<boolean>
   onActivateSeason: (seasonId: string) => Promise<unknown>
   onArchiveSeason: (seasonId: string) => Promise<unknown>
   onCreatePoolPlayer: (input: {
@@ -200,6 +209,7 @@ export function ClubAdminScreen({
   onUpdateSeason,
   onActivateSeason,
   onArchiveSeason,
+  onSeasonHasMatches,
   onCreatePoolPlayer,
   onAssignPoolPlayer,
   loadAgeGroupPool,
@@ -218,16 +228,28 @@ export function ClubAdminScreen({
     Record<string, ClubAdminTeamAssignment[]>
   >({})
 
+  const seasonVenue = normalizeVenue(activeSeason?.venue)
   const [newTeamName, setNewTeamName] = useState('')
-  const [newTeamAgeGroup, setNewTeamAgeGroup] = useState<AgeGroup>('U13')
+  const [newTeamVenue, setNewTeamVenue] = useState<Venue>(seasonVenue)
+  const [newTeamAgeGroup, setNewTeamAgeGroup] = useState<AgeGroup>(
+    defaultAgeGroupForVenue(seasonVenue),
+  )
   const [createTeamBusy, setCreateTeamBusy] = useState(false)
 
   const [editingTeamId, setEditingTeamId] = useState<string | null>(null)
   const [editTeamName, setEditTeamName] = useState('')
+  const [editTeamVenue, setEditTeamVenue] = useState<Venue>('outdoor')
   const [editTeamAgeGroup, setEditTeamAgeGroup] = useState<AgeGroup>('U13')
   const [editTeamBusy, setEditTeamBusy] = useState(false)
   const [teamPendingArchive, setTeamPendingArchive] = useState<ClubAdminTeam | null>(null)
   const [archiveTeamBusy, setArchiveTeamBusy] = useState(false)
+  const [newTeamVenueTouched, setNewTeamVenueTouched] = useState(false)
+
+  useEffect(() => {
+    if (newTeamVenueTouched) return
+    setNewTeamVenue(seasonVenue)
+    setNewTeamAgeGroup(defaultAgeGroupForVenue(seasonVenue))
+  }, [newTeamVenueTouched, seasonVenue])
 
   const [inviteEmail, setInviteEmail] = useState('')
   const [inviteName, setInviteName] = useState('')
@@ -291,7 +313,9 @@ export function ClubAdminScreen({
 
   const beginEditTeam = (team: ClubAdminTeam) => {
     const ageGroup = normalizeAgeGroup(team.ageGroup) ?? 'U13'
+    const venue = venueForAgeGroup(ageGroup)
     setEditingTeamId(team.id)
+    setEditTeamVenue(venue)
     setEditTeamAgeGroup(ageGroup)
     setEditTeamName(stripAgeGroupFromTeamName(team.name, ageGroup) || team.name)
   }
@@ -299,6 +323,7 @@ export function ClubAdminScreen({
   const cancelEditTeam = () => {
     setEditingTeamId(null)
     setEditTeamName('')
+    setEditTeamVenue('outdoor')
     setEditTeamAgeGroup('U13')
   }
 
@@ -690,6 +715,7 @@ export function ClubAdminScreen({
           onUpdateSeason={onUpdateSeason}
           onActivateSeason={onActivateSeason}
           onArchiveSeason={onArchiveSeason}
+          onSeasonHasMatches={onSeasonHasMatches}
           onToast={onToast}
         />
 
@@ -720,6 +746,18 @@ export function ClubAdminScreen({
                         onSubmit={(event) => void handleSaveTeam(event)}
                         className="space-y-3"
                       >
+                        <div className="space-y-1.5">
+                          <span className="text-xs font-bold uppercase tracking-widest text-muted-foreground">
+                            Indoor or outdoor
+                          </span>
+                          <VenueToggle
+                            value={editTeamVenue}
+                            onChange={(venue) => {
+                              setEditTeamVenue(venue)
+                              setEditTeamAgeGroup(defaultAgeGroupForVenue(venue))
+                            }}
+                          />
+                        </div>
                         <label className="block space-y-1.5">
                           <span className="text-xs font-bold uppercase tracking-widest text-muted-foreground">
                             Age group
@@ -733,9 +771,9 @@ export function ClubAdminScreen({
                             }}
                             className="min-h-11 w-full touch-manipulation rounded-xl border-2 border-border bg-card px-3 text-sm font-bold text-foreground"
                           >
-                            {AGE_GROUPS.map((group) => (
+                            {ageGroupsForVenue(editTeamVenue).map((group) => (
                               <option key={group} value={group}>
-                                {group} ({formatForAgeGroup(group)})
+                                {ageGroupLabel(group)} ({formatForAgeGroup(group)})
                               </option>
                             ))}
                           </select>
@@ -785,8 +823,9 @@ export function ClubAdminScreen({
                     ) : (
                       <div className="flex items-center gap-2">
                         <div className="min-w-0 flex-1">
-                          <p className="truncate text-sm font-bold text-foreground">
-                            {displayName}
+                          <p className="flex flex-wrap items-center gap-2 text-sm font-bold text-foreground">
+                            <span className="truncate">{displayName}</span>
+                            <VenueBadge venue={venueForAgeGroup(team.ageGroup)} />
                           </p>
                           <p className="text-xs font-semibold text-muted-foreground">
                             {team.ageGroup
@@ -871,6 +910,19 @@ export function ClubAdminScreen({
             <h3 className="text-xs font-bold uppercase tracking-widest text-muted-foreground">
               Create a team
             </h3>
+            <div className="space-y-1.5">
+              <span className="text-xs font-bold uppercase tracking-widest text-muted-foreground">
+                Indoor or outdoor
+              </span>
+              <VenueToggle
+                value={newTeamVenue}
+                onChange={(venue) => {
+                  setNewTeamVenueTouched(true)
+                  setNewTeamVenue(venue)
+                  setNewTeamAgeGroup(defaultAgeGroupForVenue(venue))
+                }}
+              />
+            </div>
             <label className="block space-y-1.5">
               <span className="text-xs font-bold uppercase tracking-widest text-muted-foreground">
                 Age group
@@ -882,9 +934,9 @@ export function ClubAdminScreen({
                 }}
                 className="min-h-12 w-full touch-manipulation rounded-xl border-2 border-border bg-background px-3 text-sm font-bold text-foreground"
               >
-                {AGE_GROUPS.map((group) => (
+                {ageGroupsForVenue(newTeamVenue).map((group) => (
                   <option key={group} value={group}>
-                    {group} ({formatForAgeGroup(group)})
+                    {ageGroupLabel(group)} ({formatForAgeGroup(group)})
                   </option>
                 ))}
               </select>
@@ -914,6 +966,7 @@ export function ClubAdminScreen({
         <AgeGroupPoolPanel
           teams={teams}
           seasonId={activeSeasonId}
+          venue={seasonVenue}
           loadPool={loadAgeGroupPool}
           onAssignToTeam={onAssignPoolPlayer}
           onCreatePoolPlayer={onCreatePoolPlayer}

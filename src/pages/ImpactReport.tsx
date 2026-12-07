@@ -131,11 +131,13 @@ function ImpactTable({
   sortKey,
   direction,
   onSort,
+  showCorners = true,
 }: {
   rows: PlayerImpactRow[]
   sortKey: PlayerImpactSortKey
   direction: 'asc' | 'desc'
   onSort: (key: PlayerImpactSortKey) => void
+  showCorners?: boolean
 }) {
   const maxSeconds = maxPlayingTimeSeconds(rows)
   return (
@@ -160,13 +162,15 @@ function ImpactTable({
               direction={direction}
               onSort={onSort}
             />
-            <SortHeader
-              label="Net Corners"
-              sortKey="net_corner_differential"
-              activeKey={sortKey}
-              direction={direction}
-              onSort={onSort}
-            />
+            {showCorners ? (
+              <SortHeader
+                label="Net Corners"
+                sortKey="net_corner_differential"
+                activeKey={sortKey}
+                direction={direction}
+                onSort={onSort}
+              />
+            ) : null}
             <SortHeader
               label="Offense"
               sortKey="offensive_performance_index"
@@ -245,7 +249,10 @@ function ImpactTable({
                     <span className="min-w-0">
                       <span className="block truncate">{name}</span>
                       <span className="block text-[11px] font-medium text-muted-foreground">
-                        {row.player_goals} G · {row.player_assists} A · {row.team_goals} GF · {row.opponent_goals} GA · {row.team_shots} / {row.opponent_shots} shots · {row.team_corners} / {row.opponent_corners} corners
+                        {row.player_goals} G · {row.player_assists} A · {row.team_goals} GF · {row.opponent_goals} GA · {row.team_shots} / {row.opponent_shots} shots
+                        {showCorners
+                          ? ` · ${row.team_corners} / ${row.opponent_corners} corners`
+                          : ''}
                         {row.total_gk_seconds > 0
                           ? ` · 🧤 ${row.gk_goals_conceded} GA · ${row.gk_saves} SV`
                           : ''}
@@ -259,9 +266,11 @@ function ImpactTable({
                 <td className="px-2 py-2.5 text-right">
                   <DifferentialPill value={row.net_shot_differential} />
                 </td>
-                <td className="px-2 py-2.5 text-right">
-                  <DifferentialPill value={row.net_corner_differential} />
-                </td>
+                {showCorners ? (
+                  <td className="px-2 py-2.5 text-right">
+                    <DifferentialPill value={row.net_corner_differential} />
+                  </td>
+                ) : null}
                 <td className="px-2 py-2.5 text-right">
                   <WpiPill value={row.offensive_performance_index} />
                 </td>
@@ -293,6 +302,7 @@ function ImpactTable({
 export type ImpactReportProps = {
   activeTeamId: string | null
   activeSeasonId: string | null
+  showCorners?: boolean
   teamSwitcher?: ReactNode
   onBackToHome: () => void
 }
@@ -300,6 +310,7 @@ export type ImpactReportProps = {
 export function ImpactReport({
   activeTeamId,
   activeSeasonId,
+  showCorners = true,
   teamSwitcher,
   onBackToHome,
 }: ImpactReportProps) {
@@ -329,7 +340,11 @@ export function ImpactReport({
       <div className={`${APP_CONTAINER} space-y-5 pt-6 md:space-y-6 md:pt-8`}>
         <ScreenHeader
           title="Player Impact"
-          subtitle="On-pitch goal, shot, and corner differential while each player was on the field, including time in goal. Scorers and assisters get extra offense that shrinks in blowouts and grows in tight games, then scales by opponent strength. Offense is our events, Defense is theirs as a minus, and WPI is Offense + Defense after opponent strength and coach rating. Goalkeeper minutes are timed separately; the glove line shows GK goals against and saves."
+          subtitle={
+            showCorners
+              ? 'On-pitch goal, shot, and corner differential while each player was on the field, including time in goal. Scorers and assisters get extra offense that shrinks in blowouts and grows in tight games, then scales by opponent strength. Offense is our events, Defense is theirs as a minus, and WPI is Offense + Defense after opponent strength and coach rating. Goalkeeper minutes are timed separately; the glove line shows GK goals against and saves.'
+              : 'On-pitch goal and shot differential while each player was on the field, including time in goal. Scorers and assisters get extra offense that shrinks in blowouts and grows in tight games, then scales by opponent strength. Offense is our events, Defense is theirs as a minus, and WPI is Offense + Defense after opponent strength and coach rating. Goalkeeper minutes are timed separately; the glove line shows GK goals against and saves.'
+          }
           onHome={onBackToHome}
           teamSwitcher={teamSwitcher}
         />
@@ -364,6 +379,7 @@ export function ImpactReport({
             rows={sortedRows}
             sortKey={sortKey}
             direction={direction}
+            showCorners={showCorners}
             onSort={handleSort}
           />
         )}

@@ -1,6 +1,6 @@
 import type { MatchPeriod } from '@/types/match'
 import type { DbMatch } from '@/types/database'
-import { normalizeAgeGroup } from '@/lib/age-groups'
+import { normalizeAgeGroup, venueForAgeGroup, type Venue } from '@/lib/age-groups'
 import type { TeamFormat } from '@/lib/team-format'
 
 export type TotalPeriods = 2 | 3
@@ -8,11 +8,16 @@ export type TotalPeriods = 2 | 3
 export const PERIOD_LENGTH_OPTIONS_HALVES = [25, 30, 35, 40, 45] as const
 export const PERIOD_LENGTH_OPTIONS_THREES = [15, 18, 20, 25, 30] as const
 
-/** Three-period league format is only for U9/U10 (7v7). */
+/** Indoor regulation is two 20-minute halves. */
+export const INDOOR_PERIOD_LENGTH_MINUTES = 20
+
+/** Three-period league format is only for outdoor U9/U10 (7v7). */
 export function supportsThreePeriodFormat(input: {
   ageGroup?: string | null
   teamFormat?: TeamFormat | null
+  venue?: Venue | string | null
 }): boolean {
+  if (input.venue === 'indoor' || venueForAgeGroup(input.ageGroup) === 'indoor') return false
   const age = normalizeAgeGroup(input.ageGroup)
   if (age === 'U9' || age === 'U10') return true
   // Age missing on older records — allow 7v7 as a fallback.
@@ -168,7 +173,11 @@ export function resolveMatchFormatDefaults(input: {
   tournamentGame: boolean
   ageGroup?: string | null
   teamFormat?: TeamFormat | null
+  venue?: Venue | string | null
 }): { totalPeriods: TotalPeriods; periodLengthMinutes: number } {
+  if (input.venue === 'indoor' || venueForAgeGroup(input.ageGroup) === 'indoor') {
+    return { totalPeriods: 2, periodLengthMinutes: INDOOR_PERIOD_LENGTH_MINUTES }
+  }
   if (input.tournamentGame || !supportsThreePeriodFormat(input)) {
     return {
       totalPeriods: 2,

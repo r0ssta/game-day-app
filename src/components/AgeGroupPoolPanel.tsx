@@ -2,10 +2,16 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Archive, Users } from 'lucide-react'
 import { SprocketRosterCsvImport } from '@/components/SprocketRosterCsvImport'
 import {
-  AGE_GROUPS,
-  type AgeGroup,
+  ageGroupLabel,
+  ageGroupsForVenue,
+  defaultAgeGroupForVenue,
   formatTeamDisplayName,
   isAgeGroup,
+  playerAgeGroupsForTeam,
+  venueForAgeGroup,
+  type AgeGroup,
+  type PlayerAgeGroup,
+  type Venue,
 } from '@/lib/age-groups'
 import { formatPlayerFullName } from '@/lib/player-names'
 import { JERSEY_INPUT_PROPS, parseJerseyNumber } from '@/lib/jersey-number'
@@ -16,6 +22,7 @@ import { cn } from '@/lib/utils'
 type AgeGroupPoolPanelProps = {
   teams: Array<{ id: string; name: string; ageGroup?: string | null; activeStatus?: boolean }>
   seasonId: string | null
+  venue?: Venue
   loadPool: (
     ageGroup: AgeGroup,
     options?: { includeInactive?: boolean },
@@ -41,13 +48,16 @@ type AgeGroupPoolPanelProps = {
 export function AgeGroupPoolPanel({
   teams,
   seasonId,
+  venue = 'outdoor',
   loadPool,
   onAssignToTeam,
   onCreatePoolPlayer,
   onSetPlayerActive,
   onToast,
 }: AgeGroupPoolPanelProps) {
-  const [ageGroup, setAgeGroup] = useState<AgeGroup>('U13')
+  const [ageGroup, setAgeGroup] = useState<AgeGroup>(defaultAgeGroupForVenue(venue))
+  const birthYears = playerAgeGroupsForTeam(ageGroup)
+  const [birthYear, setBirthYear] = useState<PlayerAgeGroup>(birthYears[0] ?? 'U13')
   const [pool, setPool] = useState<DbPlayer[]>([])
   const [rosterTeamByPlayerId, setRosterTeamByPlayerId] = useState<Map<string, string>>(
     () => new Map(),
@@ -95,9 +105,23 @@ export function AgeGroupPoolPanel({
     void refresh()
   }, [refresh])
 
+  useEffect(() => {
+    setAgeGroup(defaultAgeGroupForVenue(venue))
+  }, [venue])
+
+  useEffect(() => {
+    const years = playerAgeGroupsForTeam(ageGroup)
+    setBirthYear((current) => (years.includes(current) ? current : years[0] ?? 'U13'))
+  }, [ageGroup])
+
   const matchingTeams = useMemo(
-    () => activeTeams.filter((team) => !team.ageGroup || team.ageGroup === ageGroup),
-    [activeTeams, ageGroup],
+    () =>
+      activeTeams.filter((team) => {
+        if (venueForAgeGroup(team.ageGroup) !== venue) return false
+        if (!team.ageGroup) return false
+        return team.ageGroup === ageGroup
+      }),
+    [activeTeams, ageGroup, venue],
   )
 
   useEffect(() => {
@@ -160,9 +184,9 @@ export function AgeGroupPoolPanel({
           }}
           className="min-h-12 w-full touch-manipulation rounded-xl border-2 border-border bg-background px-3 text-sm font-bold text-foreground"
         >
-          {AGE_GROUPS.map((group) => (
+          {ageGroupsForVenue(venue).map((group) => (
             <option key={group} value={group}>
-              {group}
+              {ageGroupLabel(group)}
             </option>
           ))}
         </select>
@@ -190,7 +214,7 @@ export function AgeGroupPoolPanel({
             firstName: firstName.trim(),
             lastName: lastName.trim(),
             jersey: parsedJersey.value,
-            ageGroup,
+            ageGroup: birthYear,
           })
             .then(() => {
               setFirstName('')
@@ -231,17 +255,40 @@ export function AgeGroupPoolPanel({
         >
           Add to Pool
         </button>
+        {birthYears.length > 1 ? (
+          <label className="block space-y-1.5 sm:col-span-4">
+            <span className="text-xs font-bold uppercase tracking-widest text-muted-foreground">
+              Birth-year group
+            </span>
+            <select
+              value={birthYear}
+              onChange={(event) => {
+                const next = event.target.value
+                if (birthYears.includes(next as PlayerAgeGroup)) {
+                  setBirthYear(next as PlayerAgeGroup)
+                }
+              }}
+              className="min-h-11 w-full touch-manipulation rounded-xl border-2 border-border bg-background px-3 text-sm font-bold text-foreground"
+            >
+              {birthYears.map((year) => (
+                <option key={year} value={year}>
+                  {year}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null}
       </form>
 
       <SprocketRosterCsvImport
         enabled
-        contextLabel={`the ${ageGroup} pool`}
+        contextLabel={`the ${ageGroupLabel(ageGroup)} pool`}
         onAddPlayer={async (input) => {
           await onCreatePoolPlayer({
             firstName: input.firstName,
             lastName: input.lastName,
             jersey: input.jersey,
-            ageGroup,
+            ageGroup: birthYear,
             primaryPosition: input.primaryPosition,
             secondaryPosition: input.secondaryPosition,
           })

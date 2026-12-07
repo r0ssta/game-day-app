@@ -7,6 +7,7 @@ import { ParentAlertBell } from '@/components/ParentAlertBell'
 import { Spinner } from '@/components/Spinner'
 import { LiveGameFeed } from '@/components/ParentTimelineList'
 import { lazyWithChunkReload } from '@/lib/lazy-import'
+import { showsCorners } from '@/lib/age-groups'
 import { APP_CONTAINER } from '@/lib/layout'
 import { formatMatchDisplayDateTime, getMatchSortTimestamp } from '@/lib/match-schedule'
 import {
@@ -230,10 +231,12 @@ function ScheduledFixtureView({
 function ClubLiveMatchView({
   match,
   teamLabel,
+  ageGroup = null,
   onBack,
 }: {
   match: ParentHubMatch
   teamLabel: string
+  ageGroup?: string | null
   onBack: () => void
 }) {
   const [events, setEvents] = useState<ParentLiveEvent[]>([])
@@ -257,6 +260,7 @@ function ClubLiveMatchView({
 
   const timeline = buildParentTimelineRows(events, {
     totalPeriods: match.total_periods,
+    showCorners: showsCorners({ ageGroup }),
   })
   const score = formatMatchResultScore(match)
 
@@ -718,6 +722,7 @@ export function ClubParentHubScreen({
   const [selectedMatch, setSelectedMatch] = useState<{
     match: ParentHubMatch
     teamLabel: string
+    ageGroup: string | null
     players: ParentClubTeamPayload['players']
     seasonMatches?: ParentHubMatch[]
   } | null>(null)
@@ -918,7 +923,7 @@ export function ClubParentHubScreen({
     const teamLabel = clubTeamDisplayName({ name: row.teamName, ageGroup: row.ageGroup })
     if (isParentVisibleLive(row) || isFinishedStatus(row.status)) {
       // Show the match immediately; hydrate roster so player stats aren't labeled "Player".
-      setSelectedMatch({ match, teamLabel, players: [] })
+      setSelectedMatch({ match, teamLabel, ageGroup: row.ageGroup, players: [] })
       void fetchParentClubTeam({
         clubSlug,
         teamSlug: row.teamSlug,
@@ -934,6 +939,7 @@ export function ClubParentHubScreen({
                 name: detail.teamName,
                 ageGroup: detail.ageGroup,
               }),
+              ageGroup: detail.ageGroup,
               players: detail.players,
               seasonMatches: detail.matches,
             }
@@ -942,7 +948,7 @@ export function ClubParentHubScreen({
         .catch(() => undefined)
       return
     }
-    setSelectedMatch({ match, teamLabel, players: [] })
+    setSelectedMatch({ match, teamLabel, ageGroup: row.ageGroup, players: [] })
   }
 
   const seasons = hub?.seasons ?? []
@@ -1019,6 +1025,7 @@ export function ClubParentHubScreen({
                 players={selectedMatch.players}
                 opponent={selectedMatch.match.opponent}
                 teamName={selectedMatch.teamLabel}
+                ageGroup={selectedMatch.ageGroup}
                 seasonMatches={selectedMatch.seasonMatches}
                 onBack={() => setSelectedMatch(null)}
               />
@@ -1027,6 +1034,7 @@ export function ClubParentHubScreen({
             <ClubLiveMatchView
               match={selectedMatch.match}
               teamLabel={selectedMatch.teamLabel}
+              ageGroup={selectedMatch.ageGroup}
               onBack={() => setSelectedMatch(null)}
             />
           ) : selectedMatch &&
@@ -1059,6 +1067,7 @@ export function ClubParentHubScreen({
                       name: teamDetail.teamName,
                       ageGroup: teamDetail.ageGroup,
                     }),
+                    ageGroup: teamDetail.ageGroup,
                     players: teamDetail.players,
                     seasonMatches: teamDetail.matches,
                   })

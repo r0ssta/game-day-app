@@ -2,10 +2,11 @@ import { useEffect, useMemo, useState } from 'react'
 import { ArrowLeft, Search, Users } from 'lucide-react'
 import { PlayerDevelopmentReportView } from '@/components/PlayerDevelopmentReport'
 import {
-  AGE_GROUPS,
-  type AgeGroup,
+  PLAYER_AGE_GROUPS,
+  teamCoversPlayerAge,
+  type PlayerAgeGroup,
   formatTeamDisplayName,
-  isAgeGroup,
+  isPlayerAgeGroup,
 } from '@/lib/age-groups'
 import { formatPlayerFullName } from '@/lib/player-names'
 import { fetchClubPlayers, fetchSeasonRosterTeamByPlayerId } from '@/lib/supabase-api'
@@ -29,7 +30,7 @@ export function PlayerDirectoryPanel({
   )
   const [loading, setLoading] = useState(true)
   const [query, setQuery] = useState('')
-  const [ageGroup, setAgeGroup] = useState<AgeGroup | 'all'>('all')
+  const [ageGroup, setAgeGroup] = useState<PlayerAgeGroup | 'all'>('all')
   const [teamId, setTeamId] = useState<string | 'all' | 'unassigned'>('all')
   const [selectedPlayerId, setSelectedPlayerId] = useState<string | null>(null)
 
@@ -52,7 +53,7 @@ export function PlayerDirectoryPanel({
     () =>
       ageGroup === 'all'
         ? activeTeams
-        : activeTeams.filter((team) => team.age_group === ageGroup),
+        : activeTeams.filter((team) => teamCoversPlayerAge(team.age_group, ageGroup)),
     [activeTeams, ageGroup],
   )
 
@@ -167,12 +168,12 @@ export function PlayerDirectoryPanel({
             onChange={(event) => {
               const value = event.target.value
               if (value === 'all') setAgeGroup('all')
-              else if (isAgeGroup(value)) setAgeGroup(value)
+              else if (isPlayerAgeGroup(value)) setAgeGroup(value)
             }}
             className="min-h-12 w-full touch-manipulation rounded-xl border-2 border-border bg-background px-3 text-sm font-bold text-foreground"
           >
             <option value="all">All ages</option>
-            {AGE_GROUPS.map((group) => (
+            {PLAYER_AGE_GROUPS.map((group) => (
               <option key={group} value={group}>
                 {group}
               </option>

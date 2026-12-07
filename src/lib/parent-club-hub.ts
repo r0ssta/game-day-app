@@ -22,6 +22,7 @@ export type ParentClubSeason = {
   status: string
   startsOn: string | null
   endsOn: string | null
+  venue: 'indoor' | 'outdoor'
 }
 
 export type ParentClubTeamSummary = {
@@ -133,6 +134,7 @@ const SeasonSchema = z.object({
   status: z.string().catch('archived'),
   startsOn: z.string().nullable().catch(null),
   endsOn: z.string().nullable().catch(null),
+  venue: z.enum(['indoor', 'outdoor']).catch('outdoor'),
 })
 
 const TeamSummarySchema = z.object({

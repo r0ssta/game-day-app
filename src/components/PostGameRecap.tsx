@@ -66,6 +66,8 @@ import { cn } from '@/lib/utils'
 import { APP_CONTAINER, APP_SHELL } from '@/lib/layout'
 import { formatMatchDisplayDateTime, matchDateTimeIso, resolveMatchDateForInput, resolveMatchTimeForInput } from '@/lib/match-schedule'
 import { resolvePeriodLengthMinutes } from '@/lib/match-periods'
+import { showsCorners } from '@/lib/age-groups'
+import { INDOOR_HALF_LENGTH_STEP_MINUTES } from '@/lib/match-clock'
 import { formatMatchResultScore } from '@/lib/penalty-kicks'
 import {
   buildParentTimelineRows,
@@ -146,6 +148,8 @@ type PostGameRecapProps = {
   awayPkScore?: number
   pkWinnerIsUs?: boolean | null
   halfLengthMinutes: number
+  showCorners?: boolean
+  seasons?: Array<{ id: string; venue?: string | null }>
   players: MatchPlayer[]
   teamSlug?: string | null
   isCompletedMatch?: boolean
@@ -177,6 +181,8 @@ export function PostGameRecap({
   awayPkScore = 0,
   pkWinnerIsUs = null,
   halfLengthMinutes,
+  showCorners = true,
+  seasons,
   players,
   teamSlug = null,
   isCompletedMatch = false,
@@ -346,11 +352,16 @@ export function PostGameRecap({
     () => aggregateTeamShotSaveTotals(matchEvents),
     [matchEvents],
   )
+  const cornersVisible = showsCorners({
+    venue:
+      seasons?.find((season) => season.id === matchRecord?.season_id)?.venue ??
+      (showCorners ? undefined : 'indoor'),
+  })
   const teamShotSaveLine = useMemo(() => {
     return hasTeamShotSaveTotals(teamShotSaveTotals)
-      ? formatTeamShotSaveLine(teamShotSaveTotals)
+      ? formatTeamShotSaveLine(teamShotSaveTotals, { showCorners: cornersVisible })
       : null
-  }, [teamShotSaveTotals])
+  }, [cornersVisible, teamShotSaveTotals])
 
   const getSavedReview = (
     playerId: string,
@@ -715,8 +726,9 @@ export function PostGameRecap({
     () =>
       buildParentTimelineRows(hubEvents, {
         totalPeriods: matchRecord?.total_periods,
+        showCorners: cornersVisible,
       }),
-    [hubEvents, matchRecord?.total_periods],
+    [cornersVisible, hubEvents, matchRecord?.total_periods],
   )
 
   if (loading) {
@@ -830,6 +842,7 @@ export function PostGameRecap({
           matchDate={resolveMatchDateForInput(matchRecord)}
           matchTime={resolveMatchTimeForInput(matchRecord)}
           totalPeriods={matchRecord?.total_periods}
+          periodLengthStep={cornersVisible ? undefined : INDOOR_HALF_LENGTH_STEP_MINUTES}
           onSaved={(next) => {
             setMatchRecord((current) =>
               current
@@ -885,6 +898,7 @@ export function PostGameRecap({
               heading="Final"
               hidePlayingTime
               showScoreboard={false}
+              showCorners={cornersVisible}
             />
           </div>
         ) : null}
@@ -980,7 +994,12 @@ export function PostGameRecap({
             <h2 className="font-display text-sm font-bold uppercase tracking-wide text-foreground">
               Box Score
             </h2>
-            <ParentTeamBoxScore model={coachBoxScore} teamName={teamName} opponent={opponent} />
+            <ParentTeamBoxScore
+              model={coachBoxScore}
+              teamName={teamName}
+              opponent={opponent}
+              showCorners={cornersVisible}
+            />
           </section>
         ) : null}
 

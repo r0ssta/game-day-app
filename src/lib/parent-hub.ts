@@ -1202,11 +1202,18 @@ function synthesizePositionSwitchRows(
  */
 export function buildParentTimelineRows(
   events: ParentLiveEvent[],
-  options?: { totalPeriods?: number | null },
+  options?: { totalPeriods?: number | null; showCorners?: boolean },
 ): ParentTimelineRow[] {
-  const filtered = hidePairedParentShots(filterParentLiveTimeline(events))
+  const visible =
+    options?.showCorners === false
+      ? events.filter(
+          (event) => event.eventType !== 'corner_home' && event.eventType !== 'corner_away',
+        )
+      : events
+  const filtered = hidePairedParentShots(filterParentLiveTimeline(visible))
   const periodById = assignParentEventPeriodIndexes(events)
-  const fromCorners = goalIdsFromCorners(events)
+  const fromCorners =
+    options?.showCorners === false ? new Set<string>() : goalIdsFromCorners(visible)
   const lineupByPeriod = new Map<number, ParentLiveEvent[]>()
   const switches = synthesizePositionSwitchRows(filtered, periodById)
   const other: ParentLiveEvent[] = []

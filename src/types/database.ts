@@ -58,6 +58,8 @@ export type DbSeason = {
   starts_on: string | null
   /** First day of end month (YYYY-MM-01), or null if unset */
   ends_on: string | null
+  /** indoor or outdoor. Missing values from older rows are outdoor. */
+  venue?: 'indoor' | 'outdoor'
   created_at: string
 }
 
@@ -279,7 +281,7 @@ export type DbTeamFormation = {
   id: string
   team_id: string
   name: string
-  format: '7v7' | '9v9' | '11v11'
+  format: '6v6' | '7v7' | '9v9' | '11v11'
   slots: unknown
   created_at: string
   updated_at: string

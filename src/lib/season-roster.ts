@@ -1,4 +1,4 @@
-import type { AgeGroup } from '@/lib/age-groups'
+import { AGE_GROUPS, normalizeAgeGroup, type AgeGroup } from '@/lib/age-groups'
 import {
   dbPlayerToRoster,
   type SeasonRosterEntry,
@@ -33,7 +33,5 @@ export function resolveTeamAgeGroup(
   ageGroup: string | null | undefined,
   fallback: AgeGroup = 'U13',
 ): AgeGroup {
-  const normalized = (ageGroup ?? '').trim().toUpperCase()
-  const allowed: AgeGroup[] = ['U9', 'U10', 'U11', 'U12', 'U13', 'U14', 'U15', 'U16']
-  return (allowed.includes(normalized as AgeGroup) ? normalized : fallback) as AgeGroup
+  return normalizeAgeGroup(ageGroup) ?? (AGE_GROUPS.includes(fallback) ? fallback : 'U13')
 }

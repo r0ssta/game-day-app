@@ -11,7 +11,7 @@ create table if not exists public.teams (
   slug text not null,
   brand_color text not null default '#12141c',
   logo_url text,
-  format text not null default '9v9' check (format in ('7v7', '9v9', '11v11')),
+  format text not null default '9v9' check (format in ('6v6', '7v7', '9v9', '11v11')),
   primary_coach_name text not null default '',
   age_group text,
   active_status boolean not null default true,
@@ -224,7 +224,7 @@ create table if not exists public.team_formations (
   slots jsonb not null,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  constraint team_formations_format_check check (format in ('7v7', '9v9', '11v11')),
+  constraint team_formations_format_check check (format in ('6v6', '7v7', '9v9', '11v11')),
   constraint team_formations_name_len check (char_length(btrim(name)) between 1 and 40),
   constraint team_formations_slots_array check (jsonb_typeof(slots) = 'array'),
   constraint team_formations_team_format_name_key unique (team_id, format, name)
@@ -1895,7 +1895,10 @@ alter table public.teams
   add constraint teams_age_group_check
   check (
     age_group is null
-    or age_group in ('U9', 'U10', 'U11', 'U12', 'U13', 'U14', 'U15', 'U16')
+    or age_group in (
+      'U9', 'U10', 'U11', 'U12', 'U13', 'U14', 'U15', 'U16',
+      'U9/U10', 'U11/U12', 'U13/U14', 'HS'
+    )
   );
 
 create index if not exists idx_teams_age_group on public.teams (age_group);
@@ -2004,6 +2007,8 @@ create table if not exists public.seasons (
     check (status in ('active', 'archived')),
   starts_on date,
   ends_on date,
+  venue text not null default 'outdoor'
+    check (venue in ('indoor', 'outdoor')),
   created_at timestamptz not null default now(),
   constraint seasons_month_range_check check (
     starts_on is null

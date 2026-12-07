@@ -30,7 +30,12 @@ import { CoachAppLayout } from '@/layouts/CoachAppLayout'
 import { MatchSetupPage } from '@/pages/MatchSetupPage'
 import { HalftimePage } from '@/pages/HalftimePage'
 import { teamsForSelector } from '@/lib/team-context'
-import { formatTeamDisplayName } from '@/lib/age-groups'
+import {
+  formatTeamDisplayName,
+  normalizeVenue,
+  showsCorners,
+  venueForAgeGroup,
+} from '@/lib/age-groups'
 import { resolveTeamAgeGroup } from '@/lib/season-roster'
 import type { ReportingTab } from '@/components/reporting/ReportingTabBar'
 import {
@@ -106,6 +111,7 @@ import {
   halfDurationSeconds,
   isInAddedTime,
   needsEarlyPeriodStopConfirmation,
+  INDOOR_HALF_LENGTH_STEP_MINUTES,
   persistableClockSeconds,
   resolvePeriodKickoffRemaining,
   type QaSpeedMultiplier,
@@ -121,6 +127,7 @@ import {
   formatSupabaseError,
   formatPlayerWriteError,
   fetchPendingReviewMatchesByTeamId,
+  seasonHasMatches,
   fetchMatchEvents,
   upsertMatchStats,
 } from '@/lib/supabase-api'
@@ -592,10 +599,20 @@ function CoachDashboardScreen({
   const [menuTacticOpen, setMenuTacticOpen] = useState(false)
   const [reportingTab, setReportingTab] = useState<ReportingTab>('matches')
 
+  const seasonVenue = normalizeVenue(activeSeason?.venue)
+  const seasonTeams = useMemo(
+    () => teams.filter((team) => venueForAgeGroup(team.age_group) === seasonVenue),
+    [seasonVenue, teams],
+  )
+  const cornersVisible = showsCorners({
+    venue: activeSeason?.venue,
+    ageGroup: teams.find((team) => team.id === activeTeamId)?.age_group,
+  })
+
   const teamOptions = useMemo(
     () =>
       teamsForSelector(
-        teams.map((team) => ({
+        seasonTeams.map((team) => ({
           id: team.id,
           name: formatTeamDisplayName(team.name, team.age_group),
           activeStatus: team.active_status !== false,
@@ -603,7 +620,7 @@ function CoachDashboardScreen({
         })),
         { clubId: currentClubId },
       ),
-    [currentClubId, teams],
+    [currentClubId, seasonTeams],
   )
 
   const teamSwitchDisabled =
@@ -642,6 +659,13 @@ function CoachDashboardScreen({
       disabledReason={teamSwitchDisabled ? 'Team locked during the live match' : undefined}
     />
   )
+
+  useEffect(() => {
+    if (teamSwitchDisabled || !activeTeamId || seasonTeams.length === 0) return
+    if (seasonTeams.some((team) => team.id === activeTeamId)) return
+    const next = seasonTeams.find((team) => team.active_status !== false) ?? seasonTeams[0]
+    if (next) setActiveTeamId(next.id)
+  }, [activeTeamId, seasonTeams, setActiveTeamId, teamSwitchDisabled])
 
   const leaveImpactPath = useCallback(() => {
     if (!isImpactReportPath(window.location.pathname)) return
@@ -1100,6 +1124,7 @@ function CoachDashboardScreen({
       tournamentGame,
       ageGroup: activeTeamAgeGroup,
       teamFormat: activeTeamFormat,
+      venue: activeSeason?.venue,
     })
     setTotalPeriods(format.totalPeriods)
     setHalfLengthMinutes(format.periodLengthMinutes)
@@ -1112,6 +1137,7 @@ function CoachDashboardScreen({
     editingScheduledMatchId,
     setTotalPeriods,
     setHalfLengthMinutes,
+    activeSeason?.venue,
   ])
 
   const buildSetupMatchPayload = useCallback(() => {
@@ -1153,6 +1179,7 @@ function CoachDashboardScreen({
     const allowsThree = supportsThreePeriodFormat({
       ageGroup: team.age_group,
       teamFormat: activeTeamFormat,
+      venue: activeSeason?.venue,
     })
     const matchTotalPeriods =
       tournamentGame || !allowsThree ? 2 : totalPeriods === 3 ? 3 : 2
@@ -1209,6 +1236,8 @@ function CoachDashboardScreen({
     matchDate,
     matchTime,
     gkPlaysFullHalf,
+    isTournamentKnockout,
+    activeSeason?.venue,
   ])
 
   const handleScheduleMatch = useCallback(async () => {
@@ -2316,7 +2345,8 @@ function CoachDashboardScreen({
   const openGoalWizard = useCallback(
     (team: GoalWizardTeam = 'us') => {
       const eventTimestamp = elapsedInHalf(matchClockRef.current.get(), halfLengthMinutes)
-      const ask = cornerPromptDue(team === 'us' ? 'home' : 'away', eventTimestamp)
+      const ask =
+        cornersVisible && cornerPromptDue(team === 'us' ? 'home' : 'away', eventTimestamp)
       setGoalWizardTeam(team)
       setGoalShotType(null)
       setGoalScorerId(null)
@@ -2324,18 +2354,18 @@ function CoachDashboardScreen({
       setGoalWizardStep(ask ? 'corner' : 'type')
       setGoalWizardOpen(true)
     },
-    [halfLengthMinutes, cornerPromptDue],
+    [cornersVisible, halfLengthMinutes, cornerPromptDue],
   )
 
   const openOpponentGoal = useCallback(() => {
     const eventTimestamp = elapsedInHalf(matchClockRef.current.get(), halfLengthMinutes)
-    if (cornerPromptDue('away', eventTimestamp)) {
+    if (cornersVisible && cornerPromptDue('away', eventTimestamp)) {
       openGoalWizard('opponent')
       return
     }
     setGoalFromCorner(null)
     setOpponentGoalSheetOpen(true)
-  }, [halfLengthMinutes, cornerPromptDue, openGoalWizard])
+  }, [cornersVisible, halfLengthMinutes, cornerPromptDue, openGoalWizard])
 
   const handleConfirmCard = useCallback(
     (playerId: string, kind: 'yellow' | 'red') => {
@@ -3331,7 +3361,7 @@ function CoachDashboardScreen({
 
     return (
       <HomeScreen
-        teams={teams.map((team) => ({
+        teams={seasonTeams.map((team) => ({
           id: team.id,
           name: formatTeamDisplayName(team.name, team.age_group),
         }))}
@@ -3398,6 +3428,7 @@ function CoachDashboardScreen({
         }}
         onCreateSeason={async (input) => createSeasonRecord(input)}
         onUpdateSeason={async (seasonId, input) => updateSeasonRecord(seasonId, input)}
+        onSeasonHasMatches={seasonHasMatches}
         onActivateSeason={async (seasonId) => activateSeason(seasonId)}
         onArchiveSeason={async (seasonId) => archiveSeasonRecord(seasonId)}
         onCreatePoolPlayer={async (input) => createPoolPlayer(input)}
@@ -3482,6 +3513,7 @@ function CoachDashboardScreen({
               !supportsThreePeriodFormat({
                 ageGroup: activeTeamAgeGroup,
                 teamFormat: activeTeamFormat,
+                venue: activeSeason?.venue,
               })
             ) {
               return
@@ -3495,8 +3527,10 @@ function CoachDashboardScreen({
           allowThreePeriods={supportsThreePeriodFormat({
             ageGroup: activeTeamAgeGroup,
             teamFormat: activeTeamFormat,
+            venue: activeSeason?.venue,
           })}
           halfLengthMinutes={halfLengthMinutes}
+          halfLengthStep={cornersVisible ? undefined : INDOOR_HALF_LENGTH_STEP_MINUTES}
           onHalfLengthChange={setHalfLengthMinutes}
           gkPlaysFullHalf={gkPlaysFullHalf}
           onGkPlaysFullHalfChange={setGkPlaysFullHalf}
@@ -3637,6 +3671,7 @@ function CoachDashboardScreen({
         onOpenMatchRecap={(id) => void handleOpenMatchRecap(id, 'reporting')}
         onViewRecaps={() => setAppMode('recap_history')}
         onOpenImpact={openImpactReport}
+        showCorners={cornersVisible}
         onRefreshRoster={loadFullTeamRoster}
         onBackToHome={() => setAppMode('home')}
       />
@@ -3648,6 +3683,7 @@ function CoachDashboardScreen({
       <ImpactReport
         activeTeamId={activeTeamId}
         activeSeasonId={activeSeason?.id ?? null}
+        showCorners={cornersVisible}
         teamSwitcher={screenTeamSwitcher}
         onBackToHome={() => {
           leaveImpactPath()
@@ -3759,6 +3795,8 @@ function CoachDashboardScreen({
           awayPkScore={awayPkScore}
           pkWinnerIsUs={pkWinnerIsUs}
           halfLengthMinutes={halfLengthMinutes}
+          showCorners={cornersVisible}
+          seasons={seasons}
           players={players}
           teamSlug={activeTeamSlug}
           isCompletedMatch={matchStatus === 'final'}
@@ -3793,6 +3831,7 @@ function CoachDashboardScreen({
         awaySaves={awaySaves}
         homeCorners={homeCorners}
         awayCorners={awayCorners}
+        showCorners={cornersVisible}
         period={period}
         currentPeriod={currentPeriod}
         totalPeriods={totalPeriods}
@@ -4010,6 +4049,7 @@ function CoachDashboardScreen({
                 periodClockStarted={periodClockStarted}
                 currentPeriod={currentPeriod}
                 totalPeriods={totalPeriods}
+                stepMinutes={cornersVisible ? undefined : INDOOR_HALF_LENGTH_STEP_MINUTES}
                 busy={adjustSettingsBusy}
                 onSave={(next) => void handleSaveHalfLength(next)}
                 onClose={() => {

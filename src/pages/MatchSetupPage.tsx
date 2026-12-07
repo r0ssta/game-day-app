@@ -11,6 +11,7 @@ import { ENABLE_SUB_ASSISTANT } from '@/lib/feature-flags'
 import { APP_CONTAINER, APP_SHELL } from '@/lib/layout'
 import { getMaxFieldPlayers } from '@/lib/lineup'
 import { periodLengthOptions } from '@/lib/match-periods'
+import { HalfLengthStepper } from '@/components/HalfLengthStepper'
 import {
   buildSidelineNameMap,
   formatPlayerFullName,
@@ -64,6 +65,8 @@ export type MatchSetupPageProps = {
   /** When false, Match Format is locked to 2 halves (non-U9/U10). */
   allowThreePeriods: boolean
   halfLengthMinutes: number
+  /** When set, length moves by this many minutes instead of the outdoor preset list. */
+  halfLengthStep?: number
   onHalfLengthChange: (value: number) => void
   gkPlaysFullHalf: boolean
   onGkPlaysFullHalfChange: (value: boolean) => void
@@ -135,6 +138,7 @@ export function MatchSetupPage({
   onTotalPeriodsChange,
   allowThreePeriods,
   halfLengthMinutes,
+  halfLengthStep,
   onHalfLengthChange,
   gkPlaysFullHalf,
   onGkPlaysFullHalfChange,
@@ -650,20 +654,29 @@ export function MatchSetupPage({
                   ? 'Minutes per period'
                   : 'Half length (minutes)'}
               </label>
-              <select
-                id="period-length"
-                value={halfLengthMinutes}
-                onChange={(e) => onHalfLengthChange(Number(e.target.value))}
-                className="w-full rounded-xl border border-border bg-card px-4 py-3 text-lg font-semibold text-foreground focus:border-neon focus:outline-none focus:ring-2 focus:ring-neon/30"
-              >
-                {periodLengthOptions(
-                  allowThreePeriods && totalPeriods === 3 ? 3 : 2,
-                ).map((mins) => (
-                  <option key={mins} value={mins}>
-                    {mins} minutes
-                  </option>
-                ))}
-              </select>
+              {halfLengthStep ? (
+                <HalfLengthStepper
+                  id="period-length"
+                  value={halfLengthMinutes}
+                  step={halfLengthStep}
+                  onChange={onHalfLengthChange}
+                />
+              ) : (
+                <select
+                  id="period-length"
+                  value={halfLengthMinutes}
+                  onChange={(e) => onHalfLengthChange(Number(e.target.value))}
+                  className="w-full rounded-xl border border-border bg-card px-4 py-3 text-lg font-semibold text-foreground focus:border-neon focus:outline-none focus:ring-2 focus:ring-neon/30"
+                >
+                  {periodLengthOptions(
+                    allowThreePeriods && totalPeriods === 3 ? 3 : 2,
+                  ).map((mins) => (
+                    <option key={mins} value={mins}>
+                      {mins} minutes
+                    </option>
+                  ))}
+                </select>
+              )}
             </div>
 
             {ENABLE_SUB_ASSISTANT ? (

@@ -63,7 +63,9 @@ import {
   formatForAgeGroup,
   formatTeamDisplayName,
   normalizeAgeGroup,
+  normalizeVenue,
   stripAgeGroupFromTeamName,
+  venueForAgeGroup,
 } from '@/lib/age-groups'
 import {
   completeMatch,
@@ -2144,6 +2146,7 @@ export function useGameDayApp() {
       const allowsThree = supportsThreePeriodFormat({
         ageGroup: teams.find((t) => t.id === input.teamId)?.age_group,
         teamFormat: normalizeTeamFormat(teams.find((t) => t.id === input.teamId)?.format),
+        venue: activeSeason?.venue,
       })
       const matchTotalPeriods: TotalPeriods =
         input.tournamentGame || !allowsThree
@@ -2155,6 +2158,10 @@ export function useGameDayApp() {
       try {
         const coachId = await resolveCoachIdForName(input.coachName, currentClubId)
         if (!activeSeason) throw new Error('No active season — create one in Club Admin')
+        const teamAge = teams.find((entry) => entry.id === input.teamId)?.age_group
+        if (venueForAgeGroup(teamAge) !== normalizeVenue(activeSeason.venue)) {
+          throw new Error('Choose a team that matches this season’s indoor or outdoor mode')
+        }
         const match = await createMatchRecord({
           teamId: input.teamId,
           seasonId: activeSeason.id,
@@ -2315,6 +2322,7 @@ export function useGameDayApp() {
       const allowsThree = supportsThreePeriodFormat({
         ageGroup: teams.find((t) => t.id === input.teamId)?.age_group,
         teamFormat: normalizeTeamFormat(teams.find((t) => t.id === input.teamId)?.format),
+        venue: activeSeason?.venue,
       })
       const matchTotalPeriods: TotalPeriods =
         input.tournamentGame || !allowsThree
@@ -2402,6 +2410,10 @@ export function useGameDayApp() {
       try {
         const coachId = await resolveCoachIdForName(input.coachName, currentClubId)
         if (!activeSeason) throw new Error('No active season — create one in Club Admin')
+        const teamAge = teams.find((entry) => entry.id === input.teamId)?.age_group
+        if (venueForAgeGroup(teamAge) !== normalizeVenue(activeSeason.venue)) {
+          throw new Error('Choose a team that matches this season’s indoor or outdoor mode')
+        }
         const match = await createMatchRecord({
           teamId: input.teamId,
           seasonId: activeSeason.id,
@@ -3214,13 +3226,19 @@ export function useGameDayApp() {
   }, [])
 
   const createSeasonRecord = useCallback(
-    async (input: { name: string; startsOn?: string | null; endsOn?: string | null }) => {
+    async (input: {
+      name: string
+      startsOn?: string | null
+      endsOn?: string | null
+      venue?: 'indoor' | 'outdoor'
+    }) => {
       if (!currentClubId) throw new Error('Select a club first')
       const created = await createSeason({
         name: input.name,
         clubId: currentClubId,
         startsOn: input.startsOn ?? null,
         endsOn: input.endsOn ?? null,
+        venue: input.venue,
       })
       setSeasons((prev) => [created, ...prev])
       return created
@@ -3231,12 +3249,18 @@ export function useGameDayApp() {
   const updateSeasonRecord = useCallback(
     async (
       seasonId: string,
-      input: { name: string; startsOn?: string | null; endsOn?: string | null },
+      input: {
+        name: string
+        startsOn?: string | null
+        endsOn?: string | null
+        venue?: 'indoor' | 'outdoor'
+      },
     ) => {
       const updated = await updateSeason(seasonId, {
         name: input.name,
         startsOn: input.startsOn ?? null,
         endsOn: input.endsOn ?? null,
+        venue: input.venue,
       })
       setSeasons((prev) => prev.map((season) => (season.id === updated.id ? updated : season)))
       if (activeSeason?.id === updated.id) {

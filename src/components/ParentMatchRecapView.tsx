@@ -168,6 +168,7 @@ export type ParentMatchRecapViewProps = {
   hidePlayingTime?: boolean
   /** Turn off when a parent page already shows the scoreboard above this view. */
   showScoreboard?: boolean
+  showCorners?: boolean
 }
 
 export function ParentMatchRecapView({
@@ -189,14 +190,15 @@ export function ParentMatchRecapView({
   heading = 'Final',
   hidePlayingTime = false,
   showScoreboard = true,
+  showCorners = true,
 }: ParentMatchRecapViewProps) {
   const playerStats = useMemo(
     () => buildParentMatchPlayerStats(events, matchId, halfLengthMinutes, players),
     [events, halfLengthMinutes, matchId, players],
   )
   const timeline = useMemo(
-    () => buildParentTimelineRows(events, { totalPeriods }),
-    [events, totalPeriods],
+    () => buildParentTimelineRows(events, { totalPeriods, showCorners }),
+    [events, showCorners, totalPeriods],
   )
   const teamBoxScore = useMemo(
     () =>
@@ -273,6 +275,7 @@ export function ParentMatchRecapView({
                     teamName={teamName}
                     opponent={opponent}
                     leadingDivider={showScoreboard}
+                    showCorners={showCorners}
                   />
                 </div>
               ) : null}

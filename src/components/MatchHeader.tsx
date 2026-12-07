@@ -184,6 +184,8 @@ export type MatchHeaderProps = {
   awaySaves?: number
   homeCorners?: number
   awayCorners?: number
+  /** Indoor matches hide corner counts and the corner buttons. */
+  showCorners?: boolean
   period: MatchPeriod
   currentPeriod: number
   totalPeriods: TotalPeriods
@@ -229,6 +231,7 @@ export function MatchHeader({
   awaySaves = 0,
   homeCorners = 0,
   awayCorners = 0,
+  showCorners = true,
   period: _period,
   currentPeriod,
   totalPeriods,
@@ -258,11 +261,11 @@ export function MatchHeader({
   const coachLine = coachName.trim() ? `Coach: ${coachName.trim()}` : null
   const showGoalActions = Boolean(periodClockStarted && onLogGoal && onOpponentGoal)
   const showShotSaveActions = Boolean(
-    periodClockStarted && onLogShot && onLogSave && onLogCorner,
+    periodClockStarted && onLogShot && onLogSave && (showCorners ? onLogCorner : true),
   )
   const showTeamShotSaveLine =
-    homeShots + awayShots + homeSaves + awaySaves + homeCorners + awayCorners > 0 ||
-    showShotSaveActions
+    homeShots + awayShots + homeSaves + awaySaves + (showCorners ? homeCorners + awayCorners : 0) >
+      0 || showShotSaveActions
   const periodBadge = periodBadgeLabel ?? formatPeriodShort(currentPeriod, totalPeriods)
   const periodReadyLabel = periodLabel ?? formatPeriodLong(currentPeriod, totalPeriods)
 
@@ -354,8 +357,12 @@ export function MatchHeader({
             Shots {homeShots}–{awayShots}
             <span className="mx-1.5 text-border">·</span>
             Saves {homeSaves}–{awaySaves}
-            <span className="mx-1.5 text-border">·</span>
-            Corners {homeCorners}–{awayCorners}
+            {showCorners ? (
+              <>
+                <span className="mx-1.5 text-border">·</span>
+                Corners {homeCorners}–{awayCorners}
+              </>
+            ) : null}
           </p>
         ) : null}
 
@@ -372,7 +379,7 @@ export function MatchHeader({
                   Goal
                 </button>
                 {showShotSaveActions ? (
-                  <div className="grid grid-cols-3 gap-1.5">
+                  <div className={showCorners ? 'grid grid-cols-3 gap-1.5' : 'grid grid-cols-2 gap-1.5'}>
                     <button
                       type="button"
                       onClick={() => onLogShot?.('home')}
@@ -387,13 +394,15 @@ export function MatchHeader({
                     >
                       + Save
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => onLogCorner?.('home')}
-                      className="flex min-h-10 touch-manipulation items-center justify-center rounded-lg border border-border bg-card px-1 py-2 text-[10px] font-black uppercase tracking-wide text-foreground active:scale-[0.98]"
-                    >
-                      + Corner
-                    </button>
+                    {showCorners ? (
+                      <button
+                        type="button"
+                        onClick={() => onLogCorner?.('home')}
+                        className="flex min-h-10 touch-manipulation items-center justify-center rounded-lg border border-border bg-card px-1 py-2 text-[10px] font-black uppercase tracking-wide text-foreground active:scale-[0.98]"
+                      >
+                        + Corner
+                      </button>
+                    ) : null}
                   </div>
                 ) : null}
               </div>
@@ -407,7 +416,7 @@ export function MatchHeader({
                   Opp. Goal
                 </button>
                 {showShotSaveActions ? (
-                  <div className="grid grid-cols-3 gap-1.5">
+                  <div className={showCorners ? 'grid grid-cols-3 gap-1.5' : 'grid grid-cols-2 gap-1.5'}>
                     <button
                       type="button"
                       onClick={() => onLogShot?.('away')}
@@ -422,13 +431,15 @@ export function MatchHeader({
                     >
                       + Save
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => onLogCorner?.('away')}
-                      className="flex min-h-10 touch-manipulation items-center justify-center rounded-lg border border-border bg-card px-1 py-2 text-[10px] font-black uppercase tracking-wide text-foreground active:scale-[0.98]"
-                    >
-                      + Corner
-                    </button>
+                    {showCorners ? (
+                      <button
+                        type="button"
+                        onClick={() => onLogCorner?.('away')}
+                        className="flex min-h-10 touch-manipulation items-center justify-center rounded-lg border border-border bg-card px-1 py-2 text-[10px] font-black uppercase tracking-wide text-foreground active:scale-[0.98]"
+                      >
+                        + Corner
+                      </button>
+                    ) : null}
                   </div>
                 ) : null}
               </div>

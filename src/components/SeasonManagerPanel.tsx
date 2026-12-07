@@ -6,6 +6,8 @@ import {
   formatSeasonDateRange,
   monthValueToDate,
 } from '@/lib/season-dates'
+import { normalizeVenue, type Venue } from '@/lib/age-groups'
+import { VenueBadge, VenueToggle } from '@/components/VenueToggle'
 import type { DbSeason } from '@/types/database'
 import { cn } from '@/lib/utils'
 
@@ -13,6 +15,7 @@ export type SeasonFormInput = {
   name: string
   startsOn: string | null
   endsOn: string | null
+  venue: Venue
 }
 
 type SeasonManagerPanelProps = {
@@ -22,6 +25,7 @@ type SeasonManagerPanelProps = {
   onUpdateSeason: (seasonId: string, input: SeasonFormInput) => Promise<unknown>
   onActivateSeason: (seasonId: string) => Promise<unknown>
   onArchiveSeason: (seasonId: string) => Promise<unknown>
+  onSeasonHasMatches?: (seasonId: string) => Promise<boolean>
   onToast: (message: string) => void
 }
 
@@ -36,7 +40,7 @@ function parseSeasonForm(input: {
   const endsOn = monthValueToDate(input.endMonth)
   if (!startsOn || !endsOn) return { error: 'Choose start and end months' }
   if (endsOn < startsOn) return { error: 'End month must be on or after the start month' }
-  return { name: trimmed, startsOn, endsOn }
+  return { name: trimmed, startsOn, endsOn, venue: 'outdoor' }
 }
 
 export function SeasonManagerPanel({
@@ -46,6 +50,7 @@ export function SeasonManagerPanel({
   onUpdateSeason,
   onActivateSeason,
   onArchiveSeason,
+  onSeasonHasMatches,
   onToast,
 }: SeasonManagerPanelProps) {
   const defaults = defaultSeasonMonthValues()
@@ -58,6 +63,9 @@ export function SeasonManagerPanel({
   const [editName, setEditName] = useState('')
   const [editStartMonth, setEditStartMonth] = useState('')
   const [editEndMonth, setEditEndMonth] = useState('')
+  const [createVenue, setCreateVenue] = useState<Venue>('outdoor')
+  const [editVenue, setEditVenue] = useState<Venue>('outdoor')
+  const [editVenueLocked, setEditVenueLocked] = useState(false)
   const [savingEdit, setSavingEdit] = useState(false)
 
   const beginEdit = (season: DbSeason) => {
@@ -65,6 +73,14 @@ export function SeasonManagerPanel({
     setEditName(season.name)
     setEditStartMonth(dateToMonthValue(season.starts_on) || defaults.startMonth)
     setEditEndMonth(dateToMonthValue(season.ends_on) || defaults.endMonth)
+    setEditVenue(normalizeVenue(season.venue))
+    setEditVenueLocked(Boolean(onSeasonHasMatches))
+    if (!onSeasonHasMatches) return
+    void onSeasonHasMatches(season.id)
+      .then((hasMatches) => {
+        setEditVenueLocked(hasMatches)
+      })
+      .catch(() => setEditVenueLocked(true))
   }
 
   const cancelEdit = () => {
@@ -72,6 +88,8 @@ export function SeasonManagerPanel({
     setEditName('')
     setEditStartMonth('')
     setEditEndMonth('')
+    setEditVenue('outdoor')
+    setEditVenueLocked(false)
   }
 
   const handleCreate = async (event: FormEvent) => {
@@ -83,8 +101,9 @@ export function SeasonManagerPanel({
     }
     setCreating(true)
     try {
-      await onCreateSeason(parsed)
+      await onCreateSeason({ ...parsed, venue: createVenue })
       setName('')
+      setCreateVenue('outdoor')
       const next = defaultSeasonMonthValues()
       setStartMonth(next.startMonth)
       setEndMonth(next.endMonth)
@@ -110,7 +129,10 @@ export function SeasonManagerPanel({
     }
     setSavingEdit(true)
     try {
-      await onUpdateSeason(editingId, parsed)
+      await onUpdateSeason(editingId, {
+        ...parsed,
+        venue: editVenueLocked ? normalizeVenue(seasons.find((season) => season.id === editingId)?.venue) : editVenue,
+      })
       onToast(`Updated ${parsed.name}`)
       cancelEdit()
     } catch (err) {
@@ -167,6 +189,7 @@ export function SeasonManagerPanel({
             />
           </label>
         </div>
+        <VenueToggle value={createVenue} onChange={setCreateVenue} />
         <button
           type="submit"
           disabled={creating}
@@ -226,6 +249,12 @@ export function SeasonManagerPanel({
                       />
                     </label>
                   </div>
+                  <VenueToggle value={editVenue} onChange={setEditVenue} disabled={editVenueLocked} />
+                  {editVenueLocked ? (
+                    <p className="text-xs font-semibold text-muted-foreground">
+                      Indoor or outdoor stays fixed after this season has a match.
+                    </p>
+                  ) : null}
                   <div className="flex gap-2">
                     <button
                       type="submit"
@@ -259,7 +288,10 @@ export function SeasonManagerPanel({
             >
               <div className="flex flex-wrap items-center gap-2">
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-bold text-foreground">{season.name}</p>
+                  <p className="flex flex-wrap items-center gap-2 truncate text-sm font-bold text-foreground">
+                    <span className="truncate">{season.name}</span>
+                    <VenueBadge venue={season.venue} />
+                  </p>
                   <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
                     {isActive ? 'Active' : 'Archived'}
                     {dateRange ? ` · ${dateRange}` : ''}

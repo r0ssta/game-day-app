@@ -21,6 +21,7 @@ function setup(attending: number, starters: number): SetupLineup {
 
 describe('lineup', () => {
   it('maps team format to max field players', () => {
+    expect(getMaxFieldPlayers('6v6')).toBe(6)
     expect(getMaxFieldPlayers('7v7')).toBe(7)
     expect(getMaxFieldPlayers('9v9')).toBe(9)
     expect(getMaxFieldPlayers('11v11')).toBe(11)

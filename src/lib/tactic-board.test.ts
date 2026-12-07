@@ -14,6 +14,7 @@ const halfway = field.y + field.height / 2
 
 describe('playersForTacticSide', () => {
   it('puts our shape in the bottom half and theirs in the top, each with a keeper', () => {
+    expect(defaultTacticFormationId('6v6')).toBe('2-2-1')
     expect(defaultTacticFormationId('7v7')).toBe('2-3-1')
     expect(defaultTacticFormationId('9v9')).toBe('3-3-2')
     expect(defaultTacticFormationId('11v11')).toBe('4-4-2')

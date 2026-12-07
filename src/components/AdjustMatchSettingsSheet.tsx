@@ -1,12 +1,10 @@
 import { useEffect, useState } from 'react'
-import { Clock, Minus, Plus, X } from 'lucide-react'
+import { Clock, X } from 'lucide-react'
+import { HalfLengthStepper } from '@/components/HalfLengthStepper'
 import {
-  clampHalfLengthMinutes,
   formatClock,
   HALF_LENGTH_STEP_MINUTES,
   initialHalfClock,
-  MAX_HALF_LENGTH_MINUTES,
-  MIN_HALF_LENGTH_MINUTES,
   persistableClockSeconds,
   remainingAfterHalfLengthChange,
 } from '@/lib/match-clock'
@@ -21,6 +19,8 @@ type AdjustMatchSettingsSheetProps = {
   periodClockStarted: boolean
   currentPeriod: number
   totalPeriods: TotalPeriods
+  /** Minute step. Indoor matches use 1; outdoor live adjust stays at 5. */
+  stepMinutes?: number
   busy?: boolean
   onSave: (nextMinutes: number) => void
   onClose: () => void
@@ -33,6 +33,7 @@ export function AdjustMatchSettingsSheet({
   periodClockStarted,
   currentPeriod,
   totalPeriods,
+  stepMinutes = HALF_LENGTH_STEP_MINUTES,
   busy = false,
   onSave,
   onClose,
@@ -60,8 +61,6 @@ export function AdjustMatchSettingsSheet({
     : initialHalfClock(draft)
   const previewClock = formatClock(persistableClockSeconds(nextRemaining))
   const periodLabel = formatPeriodLong(currentPeriod, totalPeriods)
-  const canDecrement = draft - HALF_LENGTH_STEP_MINUTES >= MIN_HALF_LENGTH_MINUTES
-  const canIncrement = draft + HALF_LENGTH_STEP_MINUTES <= MAX_HALF_LENGTH_MINUTES
   const unchanged = draft === halfLengthMinutes
 
   return (
@@ -116,46 +115,13 @@ export function AdjustMatchSettingsSheet({
             >
               {lengthLabel} (minutes)
             </label>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                disabled={busy || !canDecrement}
-                aria-label={`Decrease by ${HALF_LENGTH_STEP_MINUTES} minutes`}
-                onClick={() =>
-                  setDraft((value) => clampHalfLengthMinutes(value - HALF_LENGTH_STEP_MINUTES))
-                }
-                className="flex size-12 shrink-0 touch-manipulation items-center justify-center rounded-xl border-2 border-border bg-secondary text-foreground active:scale-[0.98] disabled:opacity-40"
-              >
-                <Minus className="size-5" strokeWidth={2.5} />
-              </button>
-              <input
-                id="half-length-override"
-                type="number"
-                inputMode="numeric"
-                min={MIN_HALF_LENGTH_MINUTES}
-                max={MAX_HALF_LENGTH_MINUTES}
-                step={1}
-                value={draft}
-                disabled={busy}
-                onChange={(event) => {
-                  const next = Number(event.target.value)
-                  if (!Number.isFinite(next)) return
-                  setDraft(clampHalfLengthMinutes(next))
-                }}
-                className="min-h-12 w-full rounded-xl border-2 border-border bg-background px-3 text-center font-display text-3xl font-black tabular-nums text-foreground focus:border-neon focus:outline-none focus:ring-2 focus:ring-neon/30 disabled:opacity-50"
-              />
-              <button
-                type="button"
-                disabled={busy || !canIncrement}
-                aria-label={`Increase by ${HALF_LENGTH_STEP_MINUTES} minutes`}
-                onClick={() =>
-                  setDraft((value) => clampHalfLengthMinutes(value + HALF_LENGTH_STEP_MINUTES))
-                }
-                className="flex size-12 shrink-0 touch-manipulation items-center justify-center rounded-xl border-2 border-border bg-secondary text-foreground active:scale-[0.98] disabled:opacity-40"
-              >
-                <Plus className="size-5" strokeWidth={2.5} />
-              </button>
-            </div>
+            <HalfLengthStepper
+              id="half-length-override"
+              value={draft}
+              step={stepMinutes}
+              disabled={busy}
+              onChange={setDraft}
+            />
             <p className="mt-2 text-center text-[11px] font-bold uppercase tracking-widest text-muted-foreground">
               {periodClockStarted
                 ? `Clock will show ${previewClock} remaining`

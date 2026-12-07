@@ -74,7 +74,9 @@ export function formationFromRow(row: {
   format: string
   slots: unknown
 }): Formation | null {
-  if (row.format !== '7v7' && row.format !== '9v9' && row.format !== '11v11') return null
+  if (row.format !== '6v6' && row.format !== '7v7' && row.format !== '9v9' && row.format !== '11v11') {
+    return null
+  }
   const name = normalizeFormationName(row.name)
   const slots = parseFormationSlots(row.slots, row.format)
   if (!name || !slots) return null

@@ -68,15 +68,18 @@ export function ParentTeamBoxScore({
   teamName,
   opponent,
   leadingDivider = true,
+  showCorners = true,
 }: {
   model: ParentTeamBoxScoreModel
   teamName: string
   opponent: string
   /** Top rule that separates the table from a score header above it. */
   leadingDivider?: boolean
+  showCorners?: boolean
 }) {
   if (!model.hasStats && !model.playedLengthLabel) return null
 
+  const rows = showCorners ? ROWS : ROWS.filter((row) => row.label !== 'Corners')
   const us = teamName.trim() || 'Home'
   const them = opponent.trim() || 'Opponent'
   const columns = [...model.periodLabels, 'Total']
@@ -105,7 +108,7 @@ export function ParentTeamBoxScore({
           <div className="mt-2 w-full min-w-0">
             <table className="w-full table-fixed border-collapse text-center">
               <caption className="sr-only">
-                Goals, shots, corners, and saves by half for {us} versus {them}. Shot types and our shots by player follow when they were tagged.
+                Goals, shots, {showCorners ? 'corners, and ' : ''}saves by half for {us} versus {them}. Shot types and our shots by player follow when they were tagged.
               </caption>
               <colgroup>
                 <col className="w-[26%]" />
@@ -136,7 +139,7 @@ export function ParentTeamBoxScore({
                 </tr>
               </thead>
               <tbody>
-                {ROWS.map((row) => (
+                {rows.map((row) => (
                   <tr key={row.label} className="border-b border-border/60 last:border-b-0">
                     <th
                       scope="row"
@@ -164,7 +167,7 @@ export function ParentTeamBoxScore({
               </tbody>
             </table>
           </div>
-          {model.cornerGoals.us + model.cornerGoals.them > 0 ? (
+          {showCorners && model.cornerGoals.us + model.cornerGoals.them > 0 ? (
             <div className="mt-3 flex items-center justify-between gap-3 text-xs">
               <span className="font-semibold text-foreground">Goals from corners</span>
               <ScorePair us={model.cornerGoals.us} them={model.cornerGoals.them} />

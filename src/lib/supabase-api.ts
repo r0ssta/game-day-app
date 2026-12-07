@@ -81,7 +81,15 @@ import {
   isAssignableAppRole,
   isTeamRole,
 } from '@/lib/staff-roles'
-import { type AgeGroup, formatForAgeGroup, formatTeamDisplayName } from '@/lib/age-groups'
+import {
+  type AgeGroup,
+  type PlayerAgeGroup,
+  type Venue,
+  formatForAgeGroup,
+  formatTeamDisplayName,
+  playerAgeGroupForWrite,
+  playerAgeGroupsForTeam,
+} from '@/lib/age-groups'
 import {
   MatchReviewSchema,
   MatchSchema,
@@ -442,7 +450,8 @@ export async function fetchAgeGroupPoolPlayers(
   ageGroup: AgeGroup,
   options?: { includeInactive?: boolean; clubId?: string | null },
 ): Promise<DbPlayer[]> {
-  let query = supabase.from('players').select('*').eq('age_group', ageGroup)
+  const ages = playerAgeGroupsForTeam(ageGroup)
+  let query = supabase.from('players').select('*').in('age_group', ages)
   if (!options?.includeInactive) query = query.eq('active_status', true)
   if (options?.clubId) query = query.eq('club_id', options.clubId)
   const { data, error } = await query.order('last_name').order('first_name')
@@ -586,6 +595,7 @@ export async function createSeason(input: {
   clubId: string
   startsOn?: string | null
   endsOn?: string | null
+  venue?: Venue
 }): Promise<DbSeason> {
   const trimmed = input.name.trim()
   if (!trimmed) throw new Error('Season name is required')
@@ -603,6 +613,7 @@ export async function createSeason(input: {
       status: 'archived' satisfies SeasonStatus,
       starts_on: startsOn,
       ends_on: endsOn,
+      venue: input.venue === 'indoor' ? 'indoor' : 'outdoor',
     })
     .select()
     .single()
@@ -616,6 +627,7 @@ export async function updateSeason(
     name: string
     startsOn?: string | null
     endsOn?: string | null
+    venue?: Venue
   },
 ): Promise<DbSeason> {
   const trimmed = input.name.trim()
@@ -625,13 +637,20 @@ export async function updateSeason(
   if (startsOn && endsOn && endsOn < startsOn) {
     throw new Error('End month must be on or after the start month')
   }
+  const patch: {
+    name: string
+    starts_on: string | null
+    ends_on: string | null
+    venue?: Venue
+  } = {
+    name: trimmed,
+    starts_on: startsOn,
+    ends_on: endsOn,
+  }
+  if (input.venue) patch.venue = input.venue
   const { data, error } = await supabase
     .from('seasons')
-    .update({
-      name: trimmed,
-      starts_on: startsOn,
-      ends_on: endsOn,
-    })
+    .update(patch)
     .eq('id', seasonId)
     .select()
     .single()
@@ -645,6 +664,15 @@ export async function setActiveSeason(seasonId: string): Promise<DbSeason> {
   })
   if (error) throw error
   return data as DbSeason
+}
+
+export async function seasonHasMatches(seasonId: string): Promise<boolean> {
+  const { count, error } = await supabase
+    .from('matches')
+    .select('id', { count: 'exact', head: true })
+    .eq('season_id', seasonId)
+  if (error) throw error
+  return (count ?? 0) > 0
 }
 
 export async function archiveSeason(seasonId: string): Promise<DbSeason> {
@@ -982,7 +1010,7 @@ export async function upsertPlayer(input: {
   clubId?: string
   teamId?: string
   seasonId?: string
-  ageGroup: AgeGroup
+  ageGroup: AgeGroup | PlayerAgeGroup
   firstName: string
   lastName: string
   jersey: number | null
@@ -1004,7 +1032,7 @@ export async function upsertPlayer(input: {
     first_name: firstName,
     last_name: lastName,
     jersey,
-    age_group: input.ageGroup,
+    age_group: playerAgeGroupForWrite(input.ageGroup),
     is_guest: input.isGuest ?? false,
     position: legacyPosition,
     active_status: true,

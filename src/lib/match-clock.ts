@@ -74,10 +74,22 @@ export function initialHalfClock(halfLengthMinutes: number): number {
 export const MIN_HALF_LENGTH_MINUTES = 5
 export const MAX_HALF_LENGTH_MINUTES = 90
 export const HALF_LENGTH_STEP_MINUTES = 5
+/** Indoor half length moves one minute at a time. */
+export const INDOOR_HALF_LENGTH_STEP_MINUTES = 1
 
 export function clampHalfLengthMinutes(value: number): number {
   if (!Number.isFinite(value)) return MIN_HALF_LENGTH_MINUTES
   return Math.min(MAX_HALF_LENGTH_MINUTES, Math.max(MIN_HALF_LENGTH_MINUTES, Math.round(value)))
+}
+
+/** Step a half length and keep it inside the 5–90 minute range. */
+export function stepHalfLengthMinutes(
+  value: number,
+  direction: -1 | 1,
+  step = HALF_LENGTH_STEP_MINUTES,
+): number {
+  const amount = Number.isFinite(step) && step > 0 ? step : HALF_LENGTH_STEP_MINUTES
+  return clampHalfLengthMinutes(value + direction * amount)
 }
 
 /** Remaining seconds for a given elapsed stint. May be negative in added time. */

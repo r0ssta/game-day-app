@@ -31,6 +31,7 @@ type ReportingScreenProps = {
   onOpenMatchRecap: (matchId: string) => void
   onViewRecaps: () => void
   onOpenImpact?: () => void
+  showCorners?: boolean
   onRefreshRoster: () => Promise<void>
   onBackToHome: () => void
 }
@@ -46,6 +47,7 @@ export function ReportingScreen({
   onOpenMatchRecap,
   onViewRecaps,
   onOpenImpact,
+  showCorners = true,
   onRefreshRoster,
   onBackToHome,
 }: ReportingScreenProps) {
@@ -180,6 +182,7 @@ export function ReportingScreen({
                 data={reportData}
                 onViewRecaps={onViewRecaps}
                 onOpenImpact={onOpenImpact}
+                showCorners={showCorners}
               />
             ) : null}
           </>

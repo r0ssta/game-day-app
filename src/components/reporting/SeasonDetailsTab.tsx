@@ -18,6 +18,7 @@ type SeasonDetailsTabProps = {
   data: SeasonReportData
   onViewRecaps?: () => void
   onOpenImpact?: () => void
+  showCorners?: boolean
 }
 
 function StatCard({
@@ -55,6 +56,7 @@ export function SeasonDetailsTab({
   data,
   onViewRecaps,
   onOpenImpact,
+  showCorners = true,
 }: SeasonDetailsTabProps) {
   const { seasonRecord } = data
   const analytics = useMemo(() => buildSeasonAnalytics(data, roster), [data, roster])
@@ -85,7 +87,7 @@ export function SeasonDetailsTab({
               Player Impact Report
             </span>
             <span className="mt-0.5 block text-xs text-muted-foreground">
-              On-pitch goal, shot, and corner impact split into Offense, Defense, and combined WPI.
+              On-pitch goal{showCorners ? ', shot, and corner' : ' and shot'} impact split into Offense, Defense, and combined WPI.
             </span>
           </span>
         </button>

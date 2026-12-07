@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Pencil } from 'lucide-react'
+import { HalfLengthStepper } from '@/components/HalfLengthStepper'
 import {
   periodLengthOptions,
   resolveTotalPeriods,
@@ -29,6 +30,8 @@ type MatchDetailsEditorProps = {
   matchDate: string
   matchTime: string
   totalPeriods?: number | null
+  /** When set, length moves by this many minutes instead of the outdoor preset list. */
+  periodLengthStep?: number
   onSaved: (next: MatchDetailsSaved) => void
   onToast: (message: string) => void
 }
@@ -52,6 +55,7 @@ export function MatchDetailsEditor({
   matchDate,
   matchTime,
   totalPeriods,
+  periodLengthStep,
   onSaved,
   onToast,
 }: MatchDetailsEditorProps) {
@@ -252,18 +256,27 @@ export function MatchDetailsEditor({
             >
               {lengthLabel}
             </label>
-            <select
-              id="recap-period-length"
-              value={draftLength}
-              onChange={(e) => setDraftLength(Number(e.target.value))}
-              className="w-full rounded-xl border border-border bg-background px-4 py-3 text-base font-semibold text-foreground focus:border-neon focus:outline-none focus:ring-2 focus:ring-neon/30"
-            >
-              {lengthOptions(resolvedPeriods, draftLength).map((mins) => (
-                <option key={mins} value={mins}>
-                  {mins} minutes
-                </option>
-              ))}
-            </select>
+            {periodLengthStep ? (
+              <HalfLengthStepper
+                id="recap-period-length"
+                value={draftLength}
+                step={periodLengthStep}
+                onChange={setDraftLength}
+              />
+            ) : (
+              <select
+                id="recap-period-length"
+                value={draftLength}
+                onChange={(e) => setDraftLength(Number(e.target.value))}
+                className="w-full rounded-xl border border-border bg-background px-4 py-3 text-base font-semibold text-foreground focus:border-neon focus:outline-none focus:ring-2 focus:ring-neon/30"
+              >
+                {lengthOptions(resolvedPeriods, draftLength).map((mins) => (
+                  <option key={mins} value={mins}>
+                    {mins} minutes
+                  </option>
+                ))}
+              </select>
+            )}
           </div>
           <div className="flex gap-2">
             <button

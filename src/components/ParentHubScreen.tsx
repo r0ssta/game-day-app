@@ -4,7 +4,7 @@ import { ClubBrandMark } from '@/components/ClubBrandMark'
 import { EnableAlertsButton } from '@/components/EnableAlertsButton'
 import { InstallPrompt } from '@/components/InstallPrompt'
 import { Spinner } from '@/components/Spinner'
-import { formatTeamDisplayName } from '@/lib/age-groups'
+import { formatTeamDisplayName, showsCorners } from '@/lib/age-groups'
 import { formatMatchDisplayDateTime, getMatchSortTimestamp } from '@/lib/match-schedule'
 import { formatMatchResultScore } from '@/lib/penalty-kicks'
 import { isMatchClockHeartbeatUpdate } from '@/lib/live-match-snapshot'
@@ -451,8 +451,10 @@ function LiveTab({
   }
 
   const teamLabel = formatTeamDisplayName(hub.teamName, hub.ageGroup)
+  const cornersVisible = showsCorners({ ageGroup: hub.ageGroup })
   const timeline = buildParentTimelineRows(events, {
     totalPeriods: liveMatchState.total_periods,
+    showCorners: cornersVisible,
   })
   const inShootout = liveMatchState.status === MATCH_STATUS.penaltyShootout
   const inExtraTime =
@@ -516,6 +518,7 @@ function LiveTab({
           model={teamBoxScore}
           teamName={teamLabel}
           opponent={liveMatchState.opponent}
+          showCorners={cornersVisible}
         />
       </div>
 
@@ -750,6 +753,7 @@ export function ParentHubScreen({ route }: ParentHubScreenProps) {
                 players={hub.players}
                 opponent={selectedMatch.opponent}
                 teamName={teamLabel}
+                ageGroup={hub.ageGroup}
                 seasonMatches={hub.matches}
                 onBack={() => setSelectedMatchId(null)}
               />

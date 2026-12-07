@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ArrowLeft } from 'lucide-react'
+import { showsCorners } from '@/lib/age-groups'
 import { formatMatchDisplayDateTime } from '@/lib/match-schedule'
 import { resolvePeriodLengthMinutes } from '@/lib/match-periods'
 import {
@@ -14,6 +15,8 @@ type ParentFinishedMatchDetailProps = {
   players: ParentHubPlayer[]
   opponent: string
   teamName: string
+  /** Team age group. Indoor bands hide corners. */
+  ageGroup?: string | null
   /** Kept so callers can pass the season list without this view using it. */
   seasonMatches?: ParentHubMatch[]
   onBack: () => void
@@ -24,6 +27,7 @@ export function ParentFinishedMatchDetail({
   players,
   opponent,
   teamName,
+  ageGroup = null,
   onBack,
 }: ParentFinishedMatchDetailProps) {
   const [loading, setLoading] = useState(true)
@@ -102,6 +106,7 @@ export function ParentFinishedMatchDetail({
           timeLabel={when.timeLabel}
           recap={match.parent_facing_recap ?? ''}
           hidePlayingTime
+          showCorners={showsCorners({ ageGroup })}
         />
       ) : null}
     </div>

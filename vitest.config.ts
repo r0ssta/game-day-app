@@ -13,7 +13,7 @@ export default defineConfig({
   },
   test: {
     environment: 'node',
-    include: ['src/**/*.test.ts', 'api/**/*.test.ts'],
+    include: ['src/**/*.test.ts', 'src/**/*.test.tsx', 'api/**/*.test.ts'],
     // Stub client env so modules that import supabaseClient can load.
     env: {
       VITE_SUPABASE_URL: 'https://example.supabase.co',

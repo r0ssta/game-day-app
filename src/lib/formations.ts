@@ -22,6 +22,32 @@ export type Formation = {
 
 export const FORMATIONS: Formation[] = [
   {
+    id: '2-2-1',
+    label: '2-2-1',
+    format: '6v6',
+    slots: [
+      { id: 'gk', role: 'GK', label: 'GK', x: 50, y: 90 },
+      { id: 'def-l', role: 'DEF', label: 'LB', x: 32, y: 72 },
+      { id: 'def-r', role: 'DEF', label: 'RB', x: 68, y: 72 },
+      { id: 'mid-l', role: 'MID', label: 'LM', x: 34, y: 48 },
+      { id: 'mid-r', role: 'MID', label: 'RM', x: 66, y: 48 },
+      { id: 'fwd', role: 'FWD', label: 'ST', x: 50, y: 26 },
+    ],
+  },
+  {
+    id: '2-1-2',
+    label: '2-1-2',
+    format: '6v6',
+    slots: [
+      { id: 'gk', role: 'GK', label: 'GK', x: 50, y: 90 },
+      { id: 'def-l', role: 'DEF', label: 'LB', x: 32, y: 72 },
+      { id: 'def-r', role: 'DEF', label: 'RB', x: 68, y: 72 },
+      { id: 'mid', role: 'MID', label: 'CM', x: 50, y: 50 },
+      { id: 'fwd-l', role: 'FWD', label: 'LF', x: 36, y: 26 },
+      { id: 'fwd-r', role: 'FWD', label: 'RF', x: 64, y: 26 },
+    ],
+  },
+  {
     id: '2-3-1',
     label: '2-3-1',
     format: '7v7',

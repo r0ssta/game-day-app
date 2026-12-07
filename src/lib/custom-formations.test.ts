@@ -27,6 +27,18 @@ describe('custom formations', () => {
   it('rejects a shape that does not match the format', () => {
     expect(parseFormationSlots(slots, '9v9')).toBeNull()
     expect(parseFormationSlots(slots, '7v7')).toHaveLength(7)
+    expect(parseFormationSlots(slots.slice(0, 6), '6v6')).toHaveLength(6)
+  })
+
+  it('loads a saved 6v6 shape', () => {
+    const formation = formationFromRow({
+      id: '22222222-2222-4222-8222-222222222222',
+      name: 'Box',
+      format: '6v6',
+      slots: slots.slice(0, 6),
+    })
+    expect(formation?.format).toBe('6v6')
+    expect(formation?.slots).toHaveLength(6)
   })
 
   it('trims the formation name', () => {
