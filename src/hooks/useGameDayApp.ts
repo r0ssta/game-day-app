@@ -186,6 +186,7 @@ import {
   type IntermissionLineup,
 } from '@/lib/intermission-lineup'
 import {
+  BASKETBALL_QUARTER_MINUTES,
   defaultPeriodLengthMinutes,
   periodIndexToCode,
   resolveCurrentPeriod,
@@ -193,6 +194,7 @@ import {
   resolveTotalPeriods,
   supportsThreePeriodFormat,
 } from '@/lib/match-periods'
+import { isBasketballTeam } from '@/lib/sport'
 
 const DEFAULT_TOTAL_PERIODS: TotalPeriods = 2
 const DEFAULT_HALF_LENGTH = defaultPeriodLengthMinutes(DEFAULT_TOTAL_PERIODS)
@@ -1752,7 +1754,11 @@ export function useGameDayApp() {
 
   const selectTeam = setActiveTeamId
 
-  const createTeam = useCallback(async (input: { name?: string; ageGroup: AgeGroup }) => {
+  const createTeam = useCallback(async (input: {
+    name?: string
+    ageGroup: AgeGroup
+    sport?: 'soccer' | 'basketball'
+  }) => {
     if (!currentClubId) throw new Error('Select a club first')
     const clubName = currentClubName || undefined
     const rawName =
@@ -1760,7 +1766,12 @@ export function useGameDayApp() {
     const name =
       stripAgeGroupFromTeamName(rawName, input.ageGroup) ||
       defaultTeamNameForAgeGroup(input.ageGroup, clubName)
-    const team = await insertTeam({ name, ageGroup: input.ageGroup, clubId: currentClubId })
+    const team = await insertTeam({
+      name,
+      ageGroup: input.ageGroup,
+      clubId: currentClubId,
+      sport: input.sport,
+    })
     setTeams((prev) =>
       [...prev, team].sort((a, b) =>
         formatTeamDisplayName(a.name, a.age_group).localeCompare(
@@ -1780,7 +1791,10 @@ export function useGameDayApp() {
   const updateTeamAgeGroup = useCallback(
     async (ageGroup: AgeGroup) => {
       if (!selectedTeamId) throw new Error('Select a team first')
-      const updated = await updateTeamAgeGroupApi(selectedTeamId, ageGroup)
+      const existing = teams.find((team) => team.id === selectedTeamId)
+      const updated = await updateTeamAgeGroupApi(selectedTeamId, ageGroup, {
+        keepFormat: isBasketballTeam(existing),
+      })
       setTeams((prev) => prev.map((team) => (team.id === updated.id ? updated : team)))
       const format = formatForAgeGroup(ageGroup)
       const defaultFormation = getDefaultFormationId(format)
@@ -1793,7 +1807,7 @@ export function useGameDayApp() {
       setSetupPitchKey((k) => k + 1)
       return updated
     },
-    [selectedTeamId],
+    [selectedTeamId, teams],
   )
 
   const updateTeamProfile = useCallback(
@@ -1802,9 +1816,11 @@ export function useGameDayApp() {
       const name =
         stripAgeGroupFromTeamName(rawName, input.ageGroup) || rawName
       if (!name) throw new Error('Team name is required')
+      const existing = teams.find((team) => team.id === teamId)
       const updated = await updateTeamProfileApi(teamId, {
         name,
         ageGroup: input.ageGroup,
+        sport: isBasketballTeam(existing) ? 'basketball' : 'soccer',
       })
       setTeams((prev) =>
         prev
@@ -1828,7 +1844,7 @@ export function useGameDayApp() {
       }
       return updated
     },
-    [selectedTeamId],
+    [selectedTeamId, teams],
   )
 
   const setTeamActive = useCallback(
@@ -1869,6 +1885,17 @@ export function useGameDayApp() {
     const team = teams.find((t) => t.id === selectedTeamId)
     return normalizeTeamFormat(team?.format)
   }, [teams, selectedTeamId])
+
+  const activeTeamSport = useMemo((): 'soccer' | 'basketball' => {
+    const team = teams.find((entry) => entry.id === selectedTeamId)
+    return isBasketballTeam(team) ? 'basketball' : 'soccer'
+  }, [teams, selectedTeamId])
+
+  useEffect(() => {
+    if (activeTeamSport !== 'basketball' || matchId) return
+    setTotalPeriods(4)
+    setHalfLengthMinutes(BASKETBALL_QUARTER_MINUTES)
+  }, [activeTeamSport, selectedTeamId, matchId])
 
   // Default state is the 9v9 3-3-2. A 7v7 team (U9/U10) must never keep that
   // shape — it draws nine slots with only seven allowed on the field.
@@ -2143,13 +2170,16 @@ export function useGameDayApp() {
       const isTournamentKnockout = input.tournamentGame
         ? Boolean(input.isTournamentKnockout)
         : false
+      const matchTeam = teams.find((t) => t.id === input.teamId)
+      const basketballMatch = isBasketballTeam(matchTeam)
       const allowsThree = supportsThreePeriodFormat({
-        ageGroup: teams.find((t) => t.id === input.teamId)?.age_group,
-        teamFormat: normalizeTeamFormat(teams.find((t) => t.id === input.teamId)?.format),
+        ageGroup: matchTeam?.age_group,
+        teamFormat: normalizeTeamFormat(matchTeam?.format),
         venue: activeSeason?.venue,
       })
-      const matchTotalPeriods: TotalPeriods =
-        input.tournamentGame || !allowsThree
+      const matchTotalPeriods: TotalPeriods = basketballMatch
+        ? 4
+        : input.tournamentGame || !allowsThree
           ? 2
           : input.totalPeriods === 3
             ? 3
@@ -2158,8 +2188,11 @@ export function useGameDayApp() {
       try {
         const coachId = await resolveCoachIdForName(input.coachName, currentClubId)
         if (!activeSeason) throw new Error('No active season — create one in Club Admin')
-        const teamAge = teams.find((entry) => entry.id === input.teamId)?.age_group
-        if (venueForAgeGroup(teamAge) !== normalizeVenue(activeSeason.venue)) {
+        const teamAge = matchTeam?.age_group
+        if (
+          !basketballMatch &&
+          venueForAgeGroup(teamAge) !== normalizeVenue(activeSeason.venue)
+        ) {
           throw new Error('Choose a team that matches this season’s indoor or outdoor mode')
         }
         const match = await createMatchRecord({
@@ -2193,19 +2226,21 @@ export function useGameDayApp() {
           input.absentPlayers ?? [],
         )
 
-        const teamFormat = normalizeTeamFormat(
-          teams.find((team) => team.id === input.teamId)?.format,
-        )
-        const formationId = resolveFormationIdForFormat(input.firstHalfFormation, teamFormat)
-        const liveSlots = resolveLiveFirstHalfSlots({
-          persistedRaw: input.slotAssignments,
-          formationId,
-          format: teamFormat,
-          starters: input.firstHalfStarterIds.map((id) => ({
-            playerId: id,
-            position: input.matchPositions[id] ?? '',
-          })),
-        })
+        const teamFormat = normalizeTeamFormat(matchTeam?.format)
+        const formationId = basketballMatch
+          ? '5v5'
+          : resolveFormationIdForFormat(input.firstHalfFormation, teamFormat)
+        const liveSlots = basketballMatch
+          ? null
+          : resolveLiveFirstHalfSlots({
+              persistedRaw: input.slotAssignments,
+              formationId,
+              format: teamFormat,
+              starters: input.firstHalfStarterIds.map((id) => ({
+                playerId: id,
+                position: input.matchPositions[id] ?? '',
+              })),
+            })
         const preloadContext = scheduledPreloadContext({
           firstHalfFormation: input.firstHalfFormation,
           slotAssignments: liveSlots,
@@ -2319,13 +2354,16 @@ export function useGameDayApp() {
       const isTournamentKnockout = input.tournamentGame
         ? Boolean(input.isTournamentKnockout)
         : false
+      const matchTeam = teams.find((t) => t.id === input.teamId)
+      const basketballMatch = isBasketballTeam(matchTeam)
       const allowsThree = supportsThreePeriodFormat({
-        ageGroup: teams.find((t) => t.id === input.teamId)?.age_group,
-        teamFormat: normalizeTeamFormat(teams.find((t) => t.id === input.teamId)?.format),
+        ageGroup: matchTeam?.age_group,
+        teamFormat: normalizeTeamFormat(matchTeam?.format),
         venue: activeSeason?.venue,
       })
-      const matchTotalPeriods: TotalPeriods =
-        input.tournamentGame || !allowsThree
+      const matchTotalPeriods: TotalPeriods = basketballMatch
+        ? 4
+        : input.tournamentGame || !allowsThree
           ? 2
           : input.totalPeriods === 3
             ? 3
@@ -2410,8 +2448,11 @@ export function useGameDayApp() {
       try {
         const coachId = await resolveCoachIdForName(input.coachName, currentClubId)
         if (!activeSeason) throw new Error('No active season — create one in Club Admin')
-        const teamAge = teams.find((entry) => entry.id === input.teamId)?.age_group
-        if (venueForAgeGroup(teamAge) !== normalizeVenue(activeSeason.venue)) {
+        const teamAge = matchTeam?.age_group
+        if (
+          !basketballMatch &&
+          venueForAgeGroup(teamAge) !== normalizeVenue(activeSeason.venue)
+        ) {
           throw new Error('Choose a team that matches this season’s indoor or outdoor mode')
         }
         const match = await createMatchRecord({
@@ -2544,7 +2585,7 @@ export function useGameDayApp() {
       })
 
       const starterIds = matchPlayers.filter((p) => p.isOnField).map((p) => p.id)
-      const matchTotalPeriods: TotalPeriods = match.total_periods === 3 ? 3 : 2
+      const matchTotalPeriods: TotalPeriods = resolveTotalPeriods(match)
 
       setSelectedTeamId(match.team_id)
       persistActiveTeamId(match.team_id)
@@ -2686,6 +2727,7 @@ export function useGameDayApp() {
     async (
       slotAssignments?: Record<string, string | null>,
       slotLabelOverrides?: Record<string, string> | null,
+      options?: { forcePeriodIndex?: number },
     ) => {
       localIntermissionRef.current = false
       claimLocalClock()
@@ -2694,7 +2736,8 @@ export function useGameDayApp() {
         matchFormationsRef.current.second,
         activeTeamFormat,
       )
-      const nextPeriodIndex = Math.min(totalPeriods, currentPeriod + 1)
+      const nextPeriodIndex =
+        options?.forcePeriodIndex ?? Math.min(totalPeriods, currentPeriod + 1)
       const nextPeriodCode = periodIndexToCode(nextPeriodIndex)
 
       const assignmentIds = hasSlotAssignments(slotAssignments)
@@ -3417,6 +3460,7 @@ export function useGameDayApp() {
     activeTeamId: selectedTeamId,
     activeTeamScope,
     activeTeamFormat,
+    activeTeamSport,
     activeTeamAgeGroup,
     selectTeam,
     setActiveTeamId,

@@ -19,6 +19,7 @@ type ParentRecapEmailModalProps = {
   open: boolean
   match: DbMatch
   teamName: string
+  sport?: 'soccer' | 'basketball'
   events: DbMatchEvent[]
   players: Array<
     Pick<MatchPlayer, 'id' | 'firstName' | 'lastName' | 'matchPosition'> & {
@@ -48,6 +49,7 @@ export function ParentRecapEmailModal({
   open,
   match,
   teamName,
+  sport = 'soccer',
   events,
   players,
   onClose,
@@ -146,6 +148,7 @@ export function ParentRecapEmailModal({
         teamName,
         opponent,
         scoreLine: formatMatchResultScore(match),
+        sport,
       })
       setParentFacingRecap(text)
       onToast('AI draft ready — review before sending')

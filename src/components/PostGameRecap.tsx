@@ -11,6 +11,7 @@ import {
   aggregatePlayerRecaps,
   buildRecapRows,
   buildRecapSummaryText,
+  formatRecapMinutes,
   indexSavedReviews,
   OVERALL_REVIEW_POSITION,
   playerOverallReviewKey,
@@ -67,6 +68,7 @@ import { APP_CONTAINER, APP_SHELL } from '@/lib/layout'
 import { formatMatchDisplayDateTime, matchDateTimeIso, resolveMatchDateForInput, resolveMatchTimeForInput } from '@/lib/match-schedule'
 import { resolvePeriodLengthMinutes } from '@/lib/match-periods'
 import { showsCorners } from '@/lib/age-groups'
+import { aggregateBasketballBox } from '@/lib/basketball'
 import { INDOOR_HALF_LENGTH_STEP_MINUTES } from '@/lib/match-clock'
 import { formatMatchResultScore } from '@/lib/penalty-kicks'
 import {
@@ -149,6 +151,7 @@ type PostGameRecapProps = {
   pkWinnerIsUs?: boolean | null
   halfLengthMinutes: number
   showCorners?: boolean
+  sport?: 'soccer' | 'basketball'
   seasons?: Array<{ id: string; venue?: string | null }>
   players: MatchPlayer[]
   teamSlug?: string | null
@@ -182,6 +185,7 @@ export function PostGameRecap({
   pkWinnerIsUs = null,
   halfLengthMinutes,
   showCorners = true,
+  sport = 'soccer',
   seasons,
   players,
   teamSlug = null,
@@ -343,6 +347,10 @@ export function PostGameRecap({
   const disciplineSummaries = useMemo(
     () => buildDisciplineCardSummaries(matchEvents, players),
     [matchEvents, players],
+  )
+  const basketballBox = useMemo(
+    () => aggregateBasketballBox(matchEvents),
+    [matchEvents],
   )
   const disciplineLines = useMemo(
     () => disciplineSummaries.map((row) => row.label),
@@ -804,7 +812,7 @@ export function PostGameRecap({
                 Head Coach: {coachName.trim()}
               </p>
             ) : null}
-            {!readOnly && onGoalRemoved ? (
+            {!readOnly && onGoalRemoved && sport !== 'basketball' ? (
               <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
                 {homeScore > 0 ? (
                   <button
@@ -872,7 +880,13 @@ export function PostGameRecap({
 
         <RecapPerspectiveTabs value={recapView} onChange={setRecapView} />
 
-        {recapView === 'hub' ? (
+        {recapView === 'hub' && sport === 'basketball' ? (
+          <p className="rounded-xl border border-border bg-card px-4 py-3 text-sm text-muted-foreground">
+            Final score {homeScore}–{awayScore}. Points, fouls, and minutes are on Coach review.
+          </p>
+        ) : null}
+
+        {recapView === 'hub' && sport !== 'basketball' ? (
           <div className="space-y-3">
             <p className="rounded-xl border border-neon/30 bg-neon/10 px-3 py-2 text-xs font-semibold text-foreground">
               This is the Team Hub recap families see — player stats, box score, and the live
@@ -989,7 +1003,7 @@ export function PostGameRecap({
           readOnly={readOnly}
         />
 
-        {coachBoxScore.hasStats || coachBoxScore.playedLengthLabel ? (
+        {sport !== 'basketball' && (coachBoxScore.hasStats || coachBoxScore.playedLengthLabel) ? (
           <section className="rounded-xl border border-athletic/40 bg-athletic/5 p-4">
             <h2 className="font-display text-sm font-bold uppercase tracking-wide text-foreground">
               Box Score
@@ -1037,7 +1051,7 @@ export function PostGameRecap({
                 ? ' Position breakdowns are optional and only saved when you interact with a role rating.'
                 : ''}
             </p>
-            <PlayingTimeLegend className="mt-2" />
+            {sport === 'basketball' ? null : <PlayingTimeLegend className="mt-2" />}
           </div>
 
           <ul className="divide-y divide-border">
@@ -1067,23 +1081,39 @@ export function PostGameRecap({
                     </div>
                     <div className="min-w-0 flex-1">
                       <span className="text-base font-bold text-foreground">{row.name}</span>
-                      <PlayingTimeBar
-                        className="mt-1.5 w-full max-w-xs"
-                        variant="verbose"
-                        fieldSeconds={row.fieldSeconds}
-                        gkSeconds={row.gkSeconds}
-                        maxSeconds={maxPlayingSeconds}
-                      />
+                      {sport === 'basketball' ? (
+                        <p className="mt-1.5 text-xs font-semibold text-muted-foreground">
+                          {formatRecapMinutes(row.totalSeconds)} played
+                        </p>
+                      ) : (
+                        <PlayingTimeBar
+                          className="mt-1.5 w-full max-w-xs"
+                          variant="verbose"
+                          fieldSeconds={row.fieldSeconds}
+                          gkSeconds={row.gkSeconds}
+                          maxSeconds={maxPlayingSeconds}
+                        />
+                      )}
                       <p className="mt-1.5 text-xs text-muted-foreground">
                         {multiPosition ? `Played: ${positionsLabel}` : `Position: ${positionsLabel}`}
                       </p>
                       <p className="text-xs font-semibold text-muted-foreground">
+                        {sport === 'basketball' ? (
+                          <>
+                            Points {basketballBox.get(row.playerId)?.points ?? 0} · Fouls{' '}
+                            {basketballBox.get(row.playerId)?.fouls ?? 0} · Assists{' '}
+                            {basketballBox.get(row.playerId)?.assists ?? 0}
+                          </>
+                        ) : (
+                          <>
                         Goals {row.goals} · Assists {row.assists}
                         {row.shots > 0 ? ` · ${formatPlayerShots(row.shots, row.shotsByType)}` : ''}
                         {row.saves > 0 ? ` · Saves ${row.saves}` : ''}
                         {row.yellowCards > 0 || row.redCards > 0
                           ? ` · YC ${row.yellowCards} · RC ${row.redCards}`
                           : ''}
+                          </>
+                        )}
                       </p>
                       {microSummary ? (
                         <p className="mt-0.5 text-xs font-semibold text-athletic">
@@ -1280,6 +1310,7 @@ export function PostGameRecap({
             internal_coach_notes: coachSummary.trim() || null,
           }}
           teamName={teamName}
+          sport={sport}
           events={matchEvents}
           players={players}
           onClose={() => setParentRecapOpen(false)}

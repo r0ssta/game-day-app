@@ -220,7 +220,7 @@ export class MatchWriteSession {
     }
   }
 
-  async bumpOnFieldPlusMinus(onFieldPlayerIds: string[], delta: 1 | -1): Promise<void> {
+  async bumpOnFieldPlusMinus(onFieldPlayerIds: string[], delta: number): Promise<void> {
     if (onFieldPlayerIds.length === 0) return
     const { data: stats, error } = await this.supabase
       .from('match_stats')

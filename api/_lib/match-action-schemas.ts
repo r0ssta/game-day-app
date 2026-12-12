@@ -245,7 +245,7 @@ export const LogSubstitutionInputSchema = z
     benchPlayerLabel: z.string().optional(),
     fieldPlayerLabel: z.string().optional(),
     currentPeriod: z.number().int().positive(),
-    totalPeriods: z.union([z.literal(2), z.literal(3)]),
+    totalPeriods: z.union([z.literal(2), z.literal(3), z.literal(4)]),
     teamSlug: z.string().nullable().optional(),
   })
   .superRefine((value, ctx) => {
@@ -322,7 +322,7 @@ export const LogPeriodInputSchema = z
     kind: z.enum(['start', 'end']),
     /** Period being started, or period that just ended. */
     period: z.number().int().positive(),
-    totalPeriods: z.union([z.literal(2), z.literal(3)]),
+    totalPeriods: z.union([z.literal(2), z.literal(3), z.literal(4)]),
     clockSeconds: z.number().int().finite(),
     /** Client whistle / resume timestamp so the server does not drift the clock. */
     periodStartTime: z.string().datetime({ offset: true }).optional(),
@@ -334,7 +334,7 @@ export const LogPeriodInputSchema = z
     homeScore: z.number().int().nonnegative().optional(),
     awayScore: z.number().int().nonnegative().optional(),
     /** Optional DB period code (`1st` / `2nd`) when starting the next period. */
-    periodCode: z.enum(['1st', '2nd', '3rd']).optional(),
+    periodCode: z.enum(['1st', '2nd', '3rd', '4th', 'OT']).optional(),
     /** Insert starting-lineup sub_in rows (next-period starts). */
     insertStarterEvents: z.boolean().optional().default(false),
     starters: z
@@ -593,6 +593,85 @@ export const LogAvailabilityInputSchema = z
   })
 
 export type LogAvailabilityInput = z.infer<typeof LogAvailabilityInputSchema>
+
+export const BASKETBALL_PLAYS = ['points_2', 'points_3', 'ft_make', 'ft_miss', 'foul'] as const
+
+export const BasketballPlaySchema = z.enum(BASKETBALL_PLAYS)
+
+export type BasketballPlayName = z.infer<typeof BasketballPlaySchema>
+
+/** Our made basket or opponent score. Free-throw misses and fouls do not change the score. */
+export function basketballPlayPoints(play: BasketballPlayName): number {
+  switch (play) {
+    case 'points_2':
+      return 2
+    case 'points_3':
+      return 3
+    case 'ft_make':
+      return 1
+    case 'ft_miss':
+    case 'foul':
+      return 0
+  }
+}
+
+export const LogScoringPlayInputSchema = z
+  .object({
+    matchId: z.string().uuid(),
+    play: BasketballPlaySchema,
+    side: z.enum(['us', 'opponent']),
+    playerId: z.string().uuid().nullable().optional(),
+    assistPlayerId: z.string().uuid().nullable().optional(),
+    timestamp: z.number().int().finite(),
+    /** 1-based quarter, or 5 for overtime. Stored in event notes. */
+    periodIndex: z.number().int().min(1).max(5),
+    homeScoreBefore: z.number().int().nonnegative(),
+    awayScoreBefore: z.number().int().nonnegative(),
+    onFieldPlayerIds: z.array(z.string().uuid()).default([]),
+    teamName: z.string().catch('Home'),
+    opponent: z.string().catch('Opponent'),
+    teamSlug: z.string().nullable().optional(),
+    /** Personal fouls already charged to this player before this whistle. */
+    foulCountBefore: z.number().int().nonnegative().default(0),
+    totalSecondsPlayed: z.number().nonnegative().optional(),
+    isOnCourt: z.boolean().optional().default(false),
+  })
+  .superRefine((value, ctx) => {
+    if (value.side === 'us' && value.play !== 'foul' && !value.playerId && value.play !== 'ft_miss') {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'playerId is required for our baskets and free throws',
+        path: ['playerId'],
+      })
+    }
+    if (value.side === 'us' && (value.play === 'points_2' || value.play === 'points_3' || value.play === 'ft_make' || value.play === 'ft_miss') && !value.playerId) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'playerId is required for our scoring plays',
+        path: ['playerId'],
+      })
+    }
+    if (value.side === 'us' && value.play === 'foul' && !value.playerId) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'playerId is required for our fouls',
+        path: ['playerId'],
+      })
+    }
+    if (
+      value.assistPlayerId &&
+      value.playerId &&
+      value.assistPlayerId === value.playerId
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'assistPlayerId cannot equal playerId',
+        path: ['assistPlayerId'],
+      })
+    }
+  })
+
+export type LogScoringPlayInput = z.infer<typeof LogScoringPlayInputSchema>
 
 export type MatchActionOk<T extends Record<string, unknown> = Record<string, never>> = {
   ok: true

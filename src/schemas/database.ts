@@ -18,6 +18,7 @@ export const TeamSchema: z.ZodType<DbTeam> = z
     brand_color: z.string().catch('#12141c'),
     logo_url: z.string().nullable().catch(null),
     format: z.string().catch('11v11'),
+    sport: z.enum(['soccer', 'basketball']).optional().catch('soccer'),
     age_group: z.string().nullable().optional().catch(null),
     primary_coach_name: z.string().optional().catch(undefined),
     active_status: z.boolean().catch(true),
@@ -53,7 +54,7 @@ const MatchStatusSchema = z.enum([
   'pending_review',
   'final',
 ])
-const MatchPeriodSchema = z.enum(['1st', '2nd', '3rd'])
+const MatchPeriodSchema = z.enum(['1st', '2nd', '3rd', '4th', 'OT'])
 
 /** Core match row from `public.matches`. */
 export const MatchSchema: z.ZodType<DbMatch> = z

@@ -18,6 +18,7 @@ import {
 } from '@/lib/player-rating'
 import { includeInMatchRecord } from '@/lib/match-availability'
 import { allocateSecondsByRole } from '@/lib/play-time'
+import { aggregateBasketballBox } from '@/lib/basketball'
 import { computeMatchPlusMinus } from '@/lib/plus-minus'
 import {
   computeLineupCombinationAnalytics,
@@ -96,6 +97,10 @@ export type PlayerSeasonStats = {
   shotsByType: ShotTypeCounts
   yellowCards: number
   redCards: number
+  /** Basketball points. Stays 0 for soccer. */
+  points: number
+  /** Basketball personal fouls. Stays 0 for soccer. */
+  fouls: number
   plusMinus: number
   positionsPlayed: string[]
   primaryPositionPlayed: string
@@ -238,6 +243,8 @@ export function emptyPlayerSeasonStats(playerId: string): PlayerSeasonStats {
     shotsByType: {},
     yellowCards: 0,
     redCards: 0,
+    points: 0,
+    fouls: 0,
     plusMinus: 0,
     positionsPlayed: [],
     primaryPositionPlayed: '—',
@@ -347,6 +354,7 @@ export async function loadSeasonReport(
       const firstHalfStarterIds = stats
         .filter((row) => row.is_first_half_starter)
         .map((row) => row.player_id)
+      const basketballBox = aggregateBasketballBox(events)
       const plusMinusLedger = computeMatchPlusMinus(events, match.half_length * 60, {
         firstHalfStarterIds,
       })
@@ -428,6 +436,9 @@ export async function loadSeasonReport(
         mergeShotTypeCounts(entry.shotsByType, shotsByType)
         entry.yellowCards += yellowCards
         entry.redCards += redCards
+        const basketballLine = basketballBox.get(stat.player_id)
+        entry.points += basketballLine?.points ?? 0
+        entry.fouls += basketballLine?.fouls ?? 0
         entry.plusMinus += plusMinusLedger.get(stat.player_id) ?? stat.plus_minus ?? 0
         entry.ratingSum += overallReview.rating
         entry.ratingSampleSize += 1

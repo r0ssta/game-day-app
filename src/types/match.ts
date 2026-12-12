@@ -20,10 +20,10 @@ export type AppMode =
 
 export type ActionType = 'GOAL' | 'ASSIST'
 
-export type MatchPeriod = '1st' | '2nd' | '3rd'
+export type MatchPeriod = '1st' | '2nd' | '3rd' | '4th' | 'OT'
 
-/** 2 = regulation halves; 3 = periods (e.g. U9/U10 league). */
-export type TotalPeriods = 2 | 3
+/** 2 = regulation halves; 3 = periods (e.g. U9/U10 league); 4 = basketball quarters. */
+export type TotalPeriods = 2 | 3 | 4
 
 /** Permanent club-pool player — season team assignment is via season_rosters. */
 export type RosterPlayer = {

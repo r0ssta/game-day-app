@@ -67,7 +67,11 @@ export function buildCardPush(input: {
   return { title: 'Yellow card', body: `${input.playerLabel} booked.` }
 }
 
-function formatPeriodLong(currentPeriod: number, totalPeriods: 2 | 3): string {
+function formatPeriodLong(currentPeriod: number, totalPeriods: 2 | 3 | 4): string {
+  if (totalPeriods === 4) {
+    if (currentPeriod >= 5) return 'Overtime'
+    return `Quarter ${Math.min(Math.max(1, currentPeriod), 4)}`
+  }
   if (totalPeriods === 2) {
     return currentPeriod <= 1 ? '1st Half' : '2nd Half'
   }
@@ -78,7 +82,7 @@ export function buildSubstitutionPush(input: {
   playerLabel: string
   direction: 'ON' | 'OFF'
   currentPeriod: number
-  totalPeriods: 2 | 3
+  totalPeriods: 2 | 3 | 4
 }): { title: string; body: string } {
   const period = formatPeriodLong(input.currentPeriod, input.totalPeriods)
   return {
@@ -92,7 +96,7 @@ export function buildMatchStartPush(input: {
   opponent: string
   starterLabels: string[]
   currentPeriod: number
-  totalPeriods: 2 | 3
+  totalPeriods: 2 | 3 | 4
 }): { title: string; body: string } {
   const period = formatPeriodLong(input.currentPeriod, input.totalPeriods)
   const lineup =
@@ -108,7 +112,7 @@ export function buildPeriodPush(input: {
   opponent: string
   kind: 'start' | 'end'
   period: number
-  totalPeriods: 2 | 3
+  totalPeriods: 2 | 3 | 4
   homeScore?: number
   awayScore?: number
   starterLabels?: string[]
@@ -131,5 +135,25 @@ export function buildPeriodPush(input: {
   return {
     title: `${input.teamName} · ${label} ended`,
     body: `Score ${input.homeScore ?? 0}–${input.awayScore ?? 0} vs ${input.opponent || 'Opponent'}.`,
+  }
+}
+
+export function buildBasketballScorePush(input: {
+  teamName: string
+  opponent: string
+  play: 'points_2' | 'points_3' | 'ft_make'
+  side: 'us' | 'opponent'
+  playerLabel?: string | null
+  homeScore: number
+  awayScore: number
+}): { title: string; body: string } {
+  const points = input.play === 'points_3' ? 3 : input.play === 'points_2' ? 2 : 1
+  const who =
+    input.side === 'opponent'
+      ? input.opponent.trim() || 'Opponent'
+      : input.playerLabel?.trim() || input.teamName
+  return {
+    title: `${input.teamName} · ${points} ${points === 1 ? 'point' : 'points'}`,
+    body: `${who} · ${input.homeScore}–${input.awayScore} vs ${input.opponent || 'Opponent'}`,
   }
 }

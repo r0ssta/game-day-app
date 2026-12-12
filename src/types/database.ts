@@ -9,6 +9,8 @@ export type DbTeam = {
   /** Optional Home Screen icon URL; falls back to club crest when null. */
   logo_url: string | null
   format: string
+  /** soccer (default) or basketball. Missing on older rows means soccer. */
+  sport?: 'soccer' | 'basketball'
   age_group?: string | null
   primary_coach_name?: string
   /** false = archived; keep history, hide from selectors */
@@ -118,7 +120,7 @@ export type DbMatch = {
   half_length: number
   /** Minutes per period/half. Prefer this over legacy half_length when present. */
   period_length?: number
-  /** 2 = halves, 3 = periods. */
+  /** 2 = halves, 3 = periods, 4 = basketball quarters. */
   total_periods?: number
   /** 1-based active period index (1..total_periods). */
   current_period?: number
@@ -143,7 +145,7 @@ export type DbMatch = {
   period_start_time?: string | null
   /** Elapsed seconds banked before the last pause. */
   accumulated_seconds_before_pause?: number
-  period: '1st' | '2nd' | '3rd'
+  period: '1st' | '2nd' | '3rd' | '4th' | 'OT'
   status: 'scheduled' | 'live' | 'extra_time_first_half' | 'extra_time_second_half' | 'penalty_shootout' | 'pending_review' | 'final'
   period_clock_started: boolean
   /** Staff-only post-game notes — not for parent emails. */
@@ -205,6 +207,11 @@ export type DbMatchEvent = {
     | 'save_away'
     | 'corner_home'
     | 'corner_away'
+    | 'points_2'
+    | 'points_3'
+    | 'ft_make'
+    | 'ft_miss'
+    | 'foul'
   timestamp: number
   event_notes: string | null
   formation: string | null
@@ -281,7 +288,7 @@ export type DbTeamFormation = {
   id: string
   team_id: string
   name: string
-  format: '6v6' | '7v7' | '9v9' | '11v11'
+  format: '5v5' | '6v6' | '7v7' | '9v9' | '11v11'
   slots: unknown
   created_at: string
   updated_at: string

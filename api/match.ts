@@ -9,6 +9,7 @@ import finalizeReview from './_lib/match-handlers/finalize-review.js'
 import logCard from './_lib/match-handlers/log-card.js'
 import logFormation from './_lib/match-handlers/log-formation.js'
 import logGoal from './_lib/match-handlers/log-goal.js'
+import logScoringPlay from './_lib/match-handlers/log-scoring-play.js'
 import logPeriod from './_lib/match-handlers/log-period.js'
 import logPkAttempt from './_lib/match-handlers/log-pk-attempt.js'
 import updatePkAttempt from './_lib/match-handlers/update-pk-attempt.js'
@@ -28,6 +29,7 @@ const MATCH_HANDLERS: Record<string, MatchHandler> = {
   'log-card': logCard,
   'log-formation': logFormation,
   'log-goal': logGoal,
+  'log-scoring-play': logScoringPlay,
   'log-period': logPeriod,
   'log-pk-attempt': logPkAttempt,
   'update-pk-attempt': updatePkAttempt,
