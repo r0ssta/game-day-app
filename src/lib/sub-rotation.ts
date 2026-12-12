@@ -165,7 +165,7 @@ export function calculateSubRotationPlan(input: SubRotationInput): SubRotationPl
   const periodLength = Math.max(1, Math.round(input.halfLengthMinutes))
   const totalPeriods = Math.max(1, Math.round(input.totalPeriods ?? 2))
   const matchMinutes = totalMatchMinutes(
-    totalPeriods === 3 ? 3 : 2,
+    totalPeriods === 4 ? 4 : totalPeriods === 3 ? 3 : 2,
     periodLength,
   )
   const attending = Math.max(0, Math.floor(input.attendingCount))

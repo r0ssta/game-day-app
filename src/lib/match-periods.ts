@@ -1,9 +1,10 @@
-import type { MatchPeriod } from '@/types/match'
+import type { MatchPeriod, TotalPeriods } from '@/types/match'
 import type { DbMatch } from '@/types/database'
 import { normalizeAgeGroup, venueForAgeGroup, type Venue } from '@/lib/age-groups'
 import type { TeamFormat } from '@/lib/team-format'
+import { isBasketballTeam } from '@/lib/sport'
 
-export type TotalPeriods = 2 | 3
+export type { TotalPeriods }
 
 export const PERIOD_LENGTH_OPTIONS_HALVES = [25, 30, 35, 40, 45] as const
 export const PERIOD_LENGTH_OPTIONS_THREES = [15, 18, 20, 25, 30] as const
@@ -25,32 +26,47 @@ export function supportsThreePeriodFormat(input: {
   return false
 }
 
+export const BASKETBALL_QUARTER_MINUTES = 8
+
+export const PERIOD_LENGTH_OPTIONS_QUARTERS = [6, 8, 10, 12] as const
+
 export function isTotalPeriods(value: unknown): value is TotalPeriods {
-  return value === 2 || value === 3
+  return value === 2 || value === 3 || value === 4
+}
+
+/** Keep 2, 3, or 4. Anything else is two halves. */
+export function coerceTotalPeriods(value: unknown): TotalPeriods {
+  return isTotalPeriods(value) ? value : 2
 }
 
 export function defaultPeriodLengthMinutes(totalPeriods: TotalPeriods): number {
+  if (totalPeriods === 4) return BASKETBALL_QUARTER_MINUTES
   return totalPeriods === 3 ? 18 : 30
 }
 
 export function periodLengthOptions(totalPeriods: TotalPeriods): readonly number[] {
+  if (totalPeriods === 4) return PERIOD_LENGTH_OPTIONS_QUARTERS
   return totalPeriods === 3 ? PERIOD_LENGTH_OPTIONS_THREES : PERIOD_LENGTH_OPTIONS_HALVES
 }
 
 export function periodIndexToCode(index: number): MatchPeriod {
   if (index <= 1) return '1st'
   if (index === 2) return '2nd'
-  return '3rd'
+  if (index === 3) return '3rd'
+  if (index === 4) return '4th'
+  return 'OT'
 }
 
 export function periodCodeToIndex(period: MatchPeriod | string | null | undefined): number {
   if (period === '2nd') return 2
   if (period === '3rd') return 3
+  if (period === '4th') return 4
+  if (period === 'OT') return 5
   return 1
 }
 
 export function resolveTotalPeriods(match: Pick<DbMatch, 'total_periods'> | null | undefined): TotalPeriods {
-  return match?.total_periods === 3 ? 3 : 2
+  return coerceTotalPeriods(match?.total_periods)
 }
 
 export function resolvePeriodLengthMinutes(
@@ -68,13 +84,17 @@ export function resolveCurrentPeriod(
   match: Pick<DbMatch, 'current_period' | 'period'> | null | undefined,
 ): number {
   if (typeof match?.current_period === 'number' && match.current_period >= 1) {
-    return Math.min(3, match.current_period)
+    return Math.min(5, match.current_period)
   }
   return periodCodeToIndex(match?.period)
 }
 
-/** Compact clock badge: "1H"/"2H" for halves, "P1"/"P2"/"P3" for three periods. */
+/** Compact clock badge: "1H"/"2H", "P1", or "Q1"–"Q4" / "OT". */
 export function formatPeriodShort(currentPeriod: number, totalPeriods: TotalPeriods): string {
+  if (totalPeriods === 4) {
+    if (currentPeriod >= 5) return 'OT'
+    return `Q${Math.min(Math.max(1, currentPeriod), 4)}`
+  }
   if (totalPeriods === 2) {
     return currentPeriod <= 1 ? '1H' : '2H'
   }
@@ -86,10 +106,11 @@ export function formatFeedPeriodPrefix(
   periodIndex: number,
   totalPeriods?: number | null,
 ): string {
-  const planned: TotalPeriods = totalPeriods === 3 ? 3 : 2
+  const planned = coerceTotalPeriods(totalPeriods)
   if (periodIndex >= 1 && periodIndex <= planned) {
     return formatPeriodShort(periodIndex, planned)
   }
+  if (planned === 4 && periodIndex >= 5) return 'OT'
   const extraHalf = periodIndex - planned
   if (extraHalf === 1 || extraHalf === 2) return extraTimePeriodShort(extraHalf)
   return `${Math.max(1, periodIndex)}`
@@ -100,7 +121,11 @@ export function formatPlayerStatPeriodLabel(
   periodIndex: number,
   totalPeriods?: number | null,
 ): string {
-  const planned: TotalPeriods = totalPeriods === 3 ? 3 : 2
+  const planned = coerceTotalPeriods(totalPeriods)
+  if (planned === 4 && periodIndex >= 1 && periodIndex <= 4) {
+    return `Q${periodIndex}`
+  }
+  if (planned === 4 && periodIndex >= 5) return 'OT'
   if (planned === 3 && periodIndex >= 1 && periodIndex <= 3) {
     return periodIndex === 1 ? '1st' : periodIndex === 2 ? '2nd' : '3rd'
   }
@@ -110,6 +135,11 @@ export function formatPlayerStatPeriodLabel(
 }
 
 export function formatPeriodLong(currentPeriod: number, totalPeriods: TotalPeriods): string {
+  if (totalPeriods === 4) {
+    if (currentPeriod >= 5) return 'Overtime'
+    const quarter = Math.min(Math.max(1, currentPeriod), 4)
+    return `Quarter ${quarter}`
+  }
   if (totalPeriods === 2) {
     return currentPeriod <= 1 ? '1st Half' : '2nd Half'
   }
@@ -146,6 +176,10 @@ export function endPeriodButtonLabel(
 
 export function intermissionTitle(endedPeriod: number, totalPeriods: TotalPeriods): string {
   if (totalPeriods === 2) return 'Halftime Setup'
+  if (totalPeriods === 4) {
+    if (endedPeriod >= 4) return 'Overtime lineup'
+    return `Break · After Quarter ${endedPeriod}`
+  }
   return `Break · After Period ${endedPeriod}`
 }
 
@@ -174,7 +208,11 @@ export function resolveMatchFormatDefaults(input: {
   ageGroup?: string | null
   teamFormat?: TeamFormat | null
   venue?: Venue | string | null
+  sport?: string | null
 }): { totalPeriods: TotalPeriods; periodLengthMinutes: number } {
+  if (isBasketballTeam({ sport: input.sport, format: input.teamFormat })) {
+    return { totalPeriods: 4, periodLengthMinutes: BASKETBALL_QUARTER_MINUTES }
+  }
   if (input.venue === 'indoor' || venueForAgeGroup(input.ageGroup) === 'indoor') {
     return { totalPeriods: 2, periodLengthMinutes: INDOOR_PERIOD_LENGTH_MINUTES }
   }

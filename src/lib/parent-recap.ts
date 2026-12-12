@@ -130,7 +130,11 @@ export function isParentRecapAiDraftEnabled(): boolean {
  */
 export async function draftParentFacingRecapWithAi(
   internalCoachNotes: string,
-  context: { teamName: string; opponent: string; scoreLine: string },
+  context: {
+    teamName: string
+    opponent: string
+    scoreLine: string
+  },
 ): Promise<string> {
   const apiKey = String(import.meta.env.VITE_OPENAI_API_KEY ?? '').trim()
   if (!apiKey) {

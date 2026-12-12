@@ -23,6 +23,9 @@ import {
   addedTimeSeconds,
   persistableClockSeconds,
 } from '@/lib/match-clock'
+import { coerceTotalPeriods } from '@/lib/match-periods'
+import { BASKETBALL_TEAM_FORMAT } from '@/lib/team-format'
+import type { TeamSport } from '@/lib/sport'
 import {
   parseQualitativeContext,
   serializeQualitativeContext,
@@ -739,16 +742,19 @@ export async function insertTeam(input: {
   name: string
   ageGroup: AgeGroup
   clubId: string
+  sport?: TeamSport
 }): Promise<DbTeam> {
   const trimmed = input.name.trim()
   if (!input.clubId) throw new Error('Club is required')
-  const format = formatForAgeGroup(input.ageGroup)
+  const basketball = input.sport === 'basketball'
+  const format = basketball ? BASKETBALL_TEAM_FORMAT : formatForAgeGroup(input.ageGroup)
   const { data, error } = await supabase
     .from('teams')
     .insert({
       name: trimmed,
       club_id: input.clubId,
       format,
+      sport: basketball ? 'basketball' : 'soccer',
       age_group: input.ageGroup,
       active_status: true,
     })
@@ -782,13 +788,13 @@ export async function updateTeamFormat(teamId: string, format: string): Promise<
 export async function updateTeamAgeGroup(
   teamId: string,
   ageGroup: AgeGroup,
+  options?: { keepFormat?: boolean },
 ): Promise<DbTeam> {
+  const patch: { age_group: AgeGroup; format?: string } = { age_group: ageGroup }
+  if (!options?.keepFormat) patch.format = formatForAgeGroup(ageGroup)
   const { data, error } = await supabase
     .from('teams')
-    .update({
-      age_group: ageGroup,
-      format: formatForAgeGroup(ageGroup),
-    })
+    .update(patch)
     .eq('id', teamId)
     .select()
     .single()
@@ -799,16 +805,18 @@ export async function updateTeamAgeGroup(
 /** Director-only: update stored team name + age group (and derived format). */
 export async function updateTeamProfile(
   teamId: string,
-  input: { name: string; ageGroup: AgeGroup },
+  input: { name: string; ageGroup: AgeGroup; sport?: TeamSport },
 ): Promise<DbTeam> {
   const name = input.name.trim()
   if (!name) throw new Error('Team name is required')
+  const basketball = input.sport === 'basketball'
   const { data, error } = await supabase
     .from('teams')
     .update({
       name,
       age_group: input.ageGroup,
-      format: formatForAgeGroup(input.ageGroup),
+      format: basketball ? BASKETBALL_TEAM_FORMAT : formatForAgeGroup(input.ageGroup),
+      ...(input.sport ? { sport: input.sport } : {}),
     })
     .eq('id', teamId)
     .select()
@@ -1094,7 +1102,7 @@ export async function createMatchRecord(input: {
   halfLength: number
   /** Minutes per period; defaults to halfLength. */
   periodLength?: number
-  totalPeriods?: 2 | 3
+  totalPeriods?: 2 | 3 | 4
   matchDate: string
   matchTime: string
   status?: DbMatch['status']
@@ -1117,7 +1125,7 @@ export async function createMatchRecord(input: {
     ? input.isTournamentKnockout ?? null
     : false
   const periodLength = input.periodLength ?? input.halfLength
-  const totalPeriods = input.totalPeriods === 3 ? 3 : 2
+  const totalPeriods = coerceTotalPeriods(input.totalPeriods)
   const isTest = Boolean(input.isTest)
 
   const minimalPayload = {

@@ -3,9 +3,10 @@ export type Impact = 'neutral' | 'positive' | 'negative'
 /** Why a player left the match after being marked in. */
 export type AbsenceReason = 'injured' | 'left_early'
 
-/** Top-level app views: home → team | match_setup | reporting | recap_history | impact → match | halftime | penalty_shootout → recap → home */
+/** Top-level app views: home → team | match_setup | reporting | recap_history | impact → match | halftime | penalty_shootout → recap → home. `basketball` is the standalone court home. */
 export type AppMode =
   | 'home'
+  | 'basketball'
   | 'team'
   | 'match_setup'
   | 'reporting'
@@ -20,10 +21,10 @@ export type AppMode =
 
 export type ActionType = 'GOAL' | 'ASSIST'
 
-export type MatchPeriod = '1st' | '2nd' | '3rd'
+export type MatchPeriod = '1st' | '2nd' | '3rd' | '4th' | 'OT'
 
-/** 2 = regulation halves; 3 = periods (e.g. U9/U10 league). */
-export type TotalPeriods = 2 | 3
+/** 2 = regulation halves; 3 = periods (e.g. U9/U10 league); 4 = basketball quarters. */
+export type TotalPeriods = 2 | 3 | 4
 
 /** Permanent club-pool player — season team assignment is via season_rosters. */
 export type RosterPlayer = {

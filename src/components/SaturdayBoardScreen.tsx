@@ -156,7 +156,9 @@ export function SaturdayBoardScreen({ teams, seasonId, onBackToHome }: SaturdayB
             id: row.id,
             teamId: row.team_id,
             status: row.status,
-            minutes: (row.period_length ?? row.half_length ?? 30) * (row.total_periods === 3 ? 3 : 2),
+            minutes:
+              (row.period_length ?? row.half_length ?? 30) *
+              (row.total_periods === 4 ? 4 : row.total_periods === 3 ? 3 : 2),
           })),
           stats: (statsResult.data ?? []).map((row) => ({
             matchId: row.match_id,

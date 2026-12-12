@@ -144,7 +144,10 @@ type ClubAdminScreenProps = {
   activeSeasonId: string | null
   activeSeason: DbSeason | null
   currentUserId: string | null
-  onCreateTeam: (input: { name?: string; ageGroup: AgeGroup }) => Promise<string | void>
+  onCreateTeam: (input: {
+    name?: string
+    ageGroup: AgeGroup
+  }) => Promise<string | void>
   onUpdateTeam: (
     teamId: string,
     input: { name: string; ageGroup: AgeGroup },
@@ -829,9 +832,7 @@ export function ClubAdminScreen({
                           </p>
                           <p className="text-xs font-semibold text-muted-foreground">
                             {team.ageGroup
-                              ? ageGroupFormatHint(
-                                  normalizeAgeGroup(team.ageGroup) ?? 'U13',
-                                )
+                              ? ageGroupFormatHint(normalizeAgeGroup(team.ageGroup) ?? 'U13')
                               : 'No age group set'}
                           </p>
                         </div>

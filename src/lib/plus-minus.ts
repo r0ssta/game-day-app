@@ -1,3 +1,8 @@
+import {
+  basketballPlusMinusDelta,
+  isBasketballPlay,
+  parseBasketballEventNotes,
+} from '@/lib/basketball'
 import { buildAbsoluteMatchTimeline } from '@/lib/match-recap'
 import type { DbMatchEvent } from '@/types/database'
 
@@ -38,14 +43,26 @@ export function computeMatchPlusMinus(
         if (event.player_id) onField.delete(event.player_id)
         break
       case 'goal':
-      case 'opponent_goal': {
+      case 'opponent_goal':
+      case 'points_2':
+      case 'points_3':
+      case 'ft_make':
+      case 'ft_miss':
+      case 'foul': {
         if (onField.size === 0 && !sawSubstitution && options?.firstHalfStarterIds) {
           for (const playerId of options.firstHalfStarterIds) {
             onField.add(playerId)
           }
         }
 
-        const delta = event.event_type === 'goal' ? 1 : -1
+        let delta = 0
+        if (event.event_type === 'goal') delta = 1
+        else if (event.event_type === 'opponent_goal') delta = -1
+        else if (isBasketballPlay(event.event_type)) {
+          const side = parseBasketballEventNotes(event.event_notes)?.side ?? 'us'
+          delta = basketballPlusMinusDelta(event.event_type, side)
+        }
+        if (delta === 0) break
         for (const playerId of onField) {
           ledger.set(playerId, (ledger.get(playerId) ?? 0) + delta)
         }
@@ -57,7 +74,7 @@ export function computeMatchPlusMinus(
   return ledger
 }
 
-export function applyPlusMinusDelta(players: MatchPlayer[], delta: 1 | -1): MatchPlayer[] {
+export function applyPlusMinusDelta(players: MatchPlayer[], delta: number): MatchPlayer[] {
   return players.map((player) =>
     player.attending && player.isOnField
       ? { ...player, plusMinus: player.plusMinus + delta }

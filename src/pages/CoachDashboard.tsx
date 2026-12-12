@@ -27,6 +27,12 @@ import {
   type PositionReassignUpdate,
 } from '@/components/LiveTacticalPitch'
 import { CoachAppLayout } from '@/layouts/CoachAppLayout'
+import { BasketballGameRecap } from '@/components/BasketballGameRecap'
+import { BasketballHome } from '@/components/BasketballHome'
+import { BasketballLiveScreen } from '@/components/BasketballLiveScreen'
+import { BasketballMatchSetup } from '@/components/BasketballMatchSetup'
+import { BasketballQuarterBreak } from '@/components/BasketballQuarterBreak'
+import { isBasketballTeam } from '@/lib/sport'
 import { MatchSetupPage } from '@/pages/MatchSetupPage'
 import { HalftimePage } from '@/pages/HalftimePage'
 import { teamsForSelector } from '@/lib/team-context'
@@ -131,7 +137,8 @@ import {
   fetchMatchEvents,
   upsertMatchStats,
 } from '@/lib/supabase-api'
-import { apiLogAvailability, apiLogCard, apiLogFormation, apiLogGoal, apiLogPeriod, apiLogPkAttempt, apiLogSubstitution, apiLogTeamEvent, apiUpdatePkAttempt, formatMatchWriteError } from '@/lib/match-api'
+import { apiLogAvailability, apiLogCard, apiLogFormation, apiLogGoal, apiLogPeriod, apiLogPkAttempt, apiLogScoringPlay, apiLogSubstitution, apiLogTeamEvent, apiUpdatePkAttempt, formatMatchWriteError } from '@/lib/match-api'
+import { basketballPlusMinusDelta } from '@/lib/basketball'
 import {
   absenceReasonLabel,
   applyAvailabilityChange,
@@ -346,6 +353,7 @@ function CoachDashboardScreen({
     fallbackTeamId,
     setActiveTeamId,
     activeTeamFormat,
+    activeTeamSport,
     activeTeamAgeGroup,
     updateTeamPrimaryCoach,
     activeTeamPrimaryCoachName,
@@ -444,6 +452,7 @@ function CoachDashboardScreen({
     fetchAgeGroupPoolPlayers,
     createPoolPlayer,
     assignPlayerToSeasonRoster,
+    removePlayerFromSeasonRoster,
     updatePlayer,
     beginMatch,
     schedulePreloadedMatch,
@@ -566,7 +575,7 @@ function CoachDashboardScreen({
   )
   const [pendingReviewMatches, setPendingReviewMatches] = useState<DbMatch[]>([])
   const [recapReturnMode, setRecapReturnMode] = useState<
-    'home' | 'recap_history' | 'reporting' | null
+    'home' | 'recap_history' | 'reporting' | 'basketball' | null
   >(null)
   const [shotSaveTag, setShotSaveTag] = useState<{
     kind: ShotSaveTagKind
@@ -588,6 +597,8 @@ function CoachDashboardScreen({
     null,
   )
   const [tiedGameOpen, setTiedGameOpen] = useState(false)
+  const [basketballTieOpen, setBasketballTieOpen] = useState(false)
+  const [overtimePending, setOvertimePending] = useState(false)
   const [endingMatch, setEndingMatch] = useState(false)
   const [pkInitialRounds, setPkInitialRounds] = useState<PkRoundState[] | undefined>(undefined)
   const [editDraft, setEditDraft] = useState<PlayerEditDraft | null>(null)
@@ -601,9 +612,19 @@ function CoachDashboardScreen({
 
   const seasonVenue = normalizeVenue(activeSeason?.venue)
   const seasonTeams = useMemo(
-    () => teams.filter((team) => venueForAgeGroup(team.age_group) === seasonVenue),
+    () =>
+      teams.filter(
+        (team) =>
+          !isBasketballTeam(team) && venueForAgeGroup(team.age_group) === seasonVenue,
+      ),
     [seasonVenue, teams],
   )
+  const basketballTeams = useMemo(
+    () =>
+      teams.filter((team) => isBasketballTeam(team) && team.active_status !== false),
+    [teams],
+  )
+  const soccerTeamBeforeBasketballRef = useRef<string | null>(null)
   const cornersVisible = showsCorners({
     venue: activeSeason?.venue,
     ageGroup: teams.find((team) => team.id === activeTeamId)?.age_group,
@@ -661,11 +682,21 @@ function CoachDashboardScreen({
   )
 
   useEffect(() => {
+    const keepBasketballTeam =
+      activeTeamSport === 'basketball' &&
+      appMode !== 'home' &&
+      appMode !== 'club_admin' &&
+      appMode !== 'platform_admin' &&
+      appMode !== 'team' &&
+      appMode !== 'reporting' &&
+      appMode !== 'recap_history' &&
+      appMode !== 'impact'
+    if (keepBasketballTeam) return
     if (teamSwitchDisabled || !activeTeamId || seasonTeams.length === 0) return
     if (seasonTeams.some((team) => team.id === activeTeamId)) return
     const next = seasonTeams.find((team) => team.active_status !== false) ?? seasonTeams[0]
     if (next) setActiveTeamId(next.id)
-  }, [activeTeamId, seasonTeams, setActiveTeamId, teamSwitchDisabled])
+  }, [activeTeamId, activeTeamSport, appMode, seasonTeams, setActiveTeamId, teamSwitchDisabled])
 
   const leaveImpactPath = useCallback(() => {
     if (!isImpactReportPath(window.location.pathname)) return
@@ -924,7 +955,10 @@ function CoachDashboardScreen({
   )
 
   const handleOpenMatchRecap = useCallback(
-    async (targetMatchId: string, returnTo: 'home' | 'recap_history' | 'reporting') => {
+    async (
+      targetMatchId: string,
+      returnTo: 'home' | 'recap_history' | 'reporting' | 'basketball',
+    ) => {
       try {
         setRecapReturnMode(returnTo)
         await openMatchRecap(targetMatchId)
@@ -940,12 +974,14 @@ function CoachDashboardScreen({
       setAppMode('recap_history')
     } else if (recapReturnMode === 'reporting') {
       setAppMode('reporting')
+    } else if (recapReturnMode === 'basketball' || activeTeamSport === 'basketball') {
+      setAppMode('basketball')
     } else {
       returnToHome()
       void refreshPendingReviewMatches()
     }
     setRecapReturnMode(null)
-  }, [recapReturnMode, returnToHome, refreshPendingReviewMatches, setAppMode])
+  }, [activeTeamSport, recapReturnMode, returnToHome, refreshPendingReviewMatches, setAppMode])
 
   const handleFinalizeRecap = useCallback(async () => {
     handleExitRecap()
@@ -966,10 +1002,12 @@ function CoachDashboardScreen({
         setAppMode('recap_history')
       } else if (recapReturnMode === 'reporting') {
         setAppMode('reporting')
+      } else if (recapReturnMode === 'basketball' || activeTeamSport === 'basketball') {
+        setAppMode('basketball')
       }
       setRecapReturnMode(null)
     },
-    [deleteMatch, refreshPendingReviewMatches, recapReturnMode, setAppMode],
+    [activeTeamSport, deleteMatch, refreshPendingReviewMatches, recapReturnMode, setAppMode],
   )
 
   const attendingCount = getAttendingIds(setupLineup).length
@@ -1376,6 +1414,14 @@ function CoachDashboardScreen({
       return
     }
     if (
+      activeTeamSport === 'basketball' &&
+      homeScore === awayScore &&
+      currentPeriod <= totalPeriods
+    ) {
+      setBasketballTieOpen(true)
+      return
+    }
+    if (
       shouldOfferTiedGameOverride({
         homeScore,
         awayScore,
@@ -1405,6 +1451,9 @@ function CoachDashboardScreen({
     matchIsTournamentKnockout,
     matchGoesToPks,
     finishGame,
+    activeTeamSport,
+    currentPeriod,
+    totalPeriods,
   ])
 
   const handleTiedGamePenaltyShootout = useCallback(async () => {
@@ -1515,6 +1564,102 @@ function CoachDashboardScreen({
     halfLengthMinutes,
     handleEndGame,
   ])
+
+  const handleBasketballPlay = useCallback(
+    async (play: {
+      play: 'points_2' | 'points_3' | 'ft_make' | 'ft_miss' | 'foul'
+      side: 'us' | 'opponent'
+      playerId: string | null
+      assistPlayerId: string | null
+      foulCountBefore: number
+      isOnCourt: boolean
+    }) => {
+      if (!matchId) return { deduped: false }
+      const delta = basketballPlusMinusDelta(play.play, play.side)
+      const points = Math.abs(delta)
+      const previousPlayers = players
+      const previousHome = homeScore
+      const previousAway = awayScore
+      const nextHome = play.side === 'us' ? homeScore + points : homeScore
+      const nextAway = play.side === 'opponent' ? awayScore + points : awayScore
+      const foulOut =
+        play.play === 'foul' && play.side === 'us' && play.foulCountBefore + 1 >= 5 && play.playerId
+      let nextPlayers = delta === 0 ? players : applyPlusMinusDelta(players, delta)
+      if (foulOut && play.playerId) {
+        nextPlayers = play.isOnCourt
+          ? applySubOut(nextPlayers, play.playerId, matchClockRef.current.get()).map((player) =>
+              player.id === play.playerId ? { ...player, isSentOff: true } : player,
+            )
+          : nextPlayers.map((player) =>
+              player.id === play.playerId
+                ? { ...player, isSentOff: true, isOnField: false, subbedInAt: null }
+                : player,
+            )
+      }
+      const updated = play.playerId
+        ? nextPlayers.find((player) => player.id === play.playerId)
+        : undefined
+      setHomeScore(nextHome)
+      setAwayScore(nextAway)
+      setPlayers(nextPlayers)
+      const eventTimestamp = elapsedInHalf(matchClockRef.current.get(), halfLengthMinutes)
+      const result = await runOptimisticSync(
+        async () => {
+          const response = await apiLogScoringPlay({
+            matchId,
+            play: play.play,
+            side: play.side,
+            playerId: play.playerId,
+            assistPlayerId: play.assistPlayerId,
+            timestamp: eventTimestamp,
+            periodIndex: currentPeriod,
+            homeScoreBefore: previousHome,
+            awayScoreBefore: previousAway,
+            onFieldPlayerIds: players
+              .filter((player) => player.attending && player.isOnField)
+              .map((player) => player.id),
+            teamName: matchTeamName.trim() || 'Home',
+            opponent: matchOpponent,
+            teamSlug: activeTeamSlug,
+            foulCountBefore: play.foulCountBefore,
+            totalSecondsPlayed: updated?.totalSecondsPlayed,
+            isOnCourt: play.isOnCourt,
+          })
+          assertMatchActionOk(response)
+          if (response.deduped) {
+            setHomeScore(response.homeScore)
+            setAwayScore(response.awayScore)
+            setPlayers(previousPlayers)
+          } else if (foulOut) {
+            setToast('Fouled out')
+          }
+          return response
+        },
+        {
+          onRevert: () => {
+            setHomeScore(previousHome)
+            setAwayScore(previousAway)
+            setPlayers(previousPlayers)
+          },
+          onErrorToast: () => setToast('Could not log that play'),
+          label: 'basketball-play',
+        },
+      )
+      return { deduped: !result || Boolean(result.deduped) }
+    },
+    [
+      matchId,
+      players,
+      homeScore,
+      awayScore,
+      halfLengthMinutes,
+      runOptimisticSync,
+      currentPeriod,
+      matchTeamName,
+      matchOpponent,
+      activeTeamSlug,
+    ],
+  )
 
   const handleStartFirstHalf = useCallback(() => {
     const assignments = livePitchRef.current?.getSlotAssignments()
@@ -1806,6 +1951,74 @@ function CoachDashboardScreen({
     matchOpponent,
     setToast,
     runOptimisticSync,
+  ])
+
+  const handleBeginOvertime = useCallback(async () => {
+    setOvertimePending(false)
+    const newClock = halfDurationSeconds(halfLengthMinutes)
+    const wakePromise = ENABLE_WAKE_LOCK
+      ? requestWakeLock()
+      : Promise.resolve({ active: false, blockedByOs: false, usedFallback: false })
+    const started = await runOptimisticSync(
+      async () => {
+        const next = await beginNextPeriod(undefined, undefined, { forcePeriodIndex: 5 })
+        if (matchId) {
+          const sidelineMap = buildSidelineNameMap(
+            players.filter((player) => player.attending).concat(next.starters),
+          )
+          assertMatchActionOk(
+            await apiLogPeriod({
+              matchId,
+              kind: 'start',
+              period: next.period,
+              totalPeriods,
+              clockSeconds: next.clockSeconds,
+              periodStartTime: next.periodStartTime ?? undefined,
+              halfLengthMinutes,
+              formation: '5v5',
+              periodCode: 'OT',
+              teamName: matchTeamName.trim() || 'Home',
+              opponent: matchOpponent,
+              teamSlug: activeTeamSlug,
+              insertStarterEvents: true,
+              starters: next.starters.map((player) => ({
+                playerId: player.id,
+                label: formatPlayerLabel(player, sidelineMap),
+                matchPosition: player.matchPosition,
+                subbedInAt: player.subbedInAt,
+                totalSecondsPlayed: player.totalSecondsPlayed,
+              })),
+              onFieldPlayers: [],
+            }),
+          )
+          await upsertMatchStats(matchId, next.players)
+        }
+        return next
+      },
+      {
+        onRevert: () => {},
+        onErrorToast: () => setToast('Could not start overtime — try again'),
+        label: 'overtime-start',
+      },
+    )
+    const wakeResult = await wakePromise
+    if (!started) return
+    setToast(
+      wakeResult.blockedByOs
+        ? WAKE_LOCK_BLOCKED_TOAST
+        : `Overtime underway · ${formatClock(newClock)}`,
+    )
+  }, [
+    halfLengthMinutes,
+    requestWakeLock,
+    runOptimisticSync,
+    beginNextPeriod,
+    matchId,
+    players,
+    totalPeriods,
+    matchTeamName,
+    matchOpponent,
+    activeTeamSlug,
   ])
 
   const handleShareParentHub = useCallback(async () => {
@@ -3396,6 +3609,61 @@ function CoachDashboardScreen({
         onResumeMatch={() => {
           void resumeLiveMatchScreen()
         }}
+        onOpenBasketball={() => {
+          if (activeTeamSport !== 'basketball') {
+            soccerTeamBeforeBasketballRef.current = activeTeamId
+          }
+          setAppMode('basketball')
+        }}
+      />
+    )
+  }
+
+  if (appMode === 'basketball') {
+    const selectedBasketball =
+      basketballTeams.some((team) => team.id === activeTeamId) ? activeTeamId : null
+    const leaveBasketball = () => {
+      const restore = soccerTeamBeforeBasketballRef.current
+      setAppMode('home')
+      if (restore && seasonTeams.some((team) => team.id === restore)) {
+        setActiveTeamId(restore)
+        return
+      }
+      if (!seasonTeams.some((team) => team.id === activeTeamId)) {
+        const next = seasonTeams.find((team) => team.active_status !== false) ?? seasonTeams[0]
+        if (next) setActiveTeamId(next.id)
+      }
+    }
+    return (
+      <BasketballHome
+        teams={basketballTeams.map((team) => ({ id: team.id, name: team.name }))}
+        activeTeamId={selectedBasketball}
+        roster={
+          selectedBasketball
+            ? masterRoster.filter((player) => player.teamId === selectedBasketball)
+            : []
+        }
+        rosterLoading={rosterLoading && Boolean(selectedBasketball)}
+        hasLiveMatch={hasLiveMatch && activeTeamSport === 'basketball'}
+        onSelectTeam={setActiveTeamId}
+        onCreateTeam={async (name) => {
+          await createTeam({ name, ageGroup: 'U13', sport: 'basketball' })
+        }}
+        onAddPlayer={async (input) => {
+          await addPlayer({ ...input, isGuest: false })
+        }}
+        onRemovePlayer={async (playerId) => {
+          if (!activeSeason || !activeTeamId) throw new Error('Select a team first')
+          await removePlayerFromSeasonRoster(activeSeason.id, activeTeamId, playerId)
+          await setPlayerActive(playerId, false)
+        }}
+        onStartGame={() => setAppMode('match_setup')}
+        onResumeMatch={() => {
+          void resumeLiveMatchScreen()
+        }}
+        onOpenMatchRecap={(id) => void handleOpenMatchRecap(id, 'basketball')}
+        onBack={leaveBasketball}
+        onToast={setToast}
       />
     )
   }
@@ -3407,13 +3675,15 @@ function CoachDashboardScreen({
 
     return (
       <ClubAdminScreen
-        teams={teams.map((team) => ({
-          id: team.id,
-          name: team.name,
-          ageGroup: team.age_group,
-          activeStatus: team.active_status !== false,
-        }))}
-        reportTeams={teams}
+        teams={teams
+          .filter((team) => !isBasketballTeam(team))
+          .map((team) => ({
+            id: team.id,
+            name: team.name,
+            ageGroup: team.age_group,
+            activeStatus: team.active_status !== false,
+          }))}
+        reportTeams={teams.filter((team) => !isBasketballTeam(team))}
         seasons={seasons}
         activeSeasonId={activeSeason?.id ?? null}
         activeSeason={activeSeason}
@@ -3469,6 +3739,55 @@ function CoachDashboardScreen({
 
   if (appMode === 'match_setup') {
     if (!activeTeamId) return null
+
+    if (activeTeamSport === 'basketball') {
+      return (
+        <BasketballMatchSetup
+          roster={masterRoster}
+          opponent={opponent}
+          onOpponentChange={setOpponent}
+          matchDate={matchDate}
+          onMatchDateChange={setMatchDate}
+          matchTime={matchTime}
+          onMatchTimeChange={setMatchTime}
+          locationType={locationType}
+          onLocationTypeChange={setLocationType}
+          quarterMinutes={halfLengthMinutes}
+          onQuarterMinutesChange={setHalfLengthMinutes}
+          isTest={isTestMatch}
+          onIsTestChange={setIsTestMatch}
+          busy={false}
+          onBack={() => setAppMode('basketball')}
+          onStart={async ({ attending, absent, starterIds, positions }) => {
+            const team = teams.find((entry) => entry.id === activeTeamId)
+            if (!team) return
+            try {
+              await beginMatch({
+                teamId: activeTeamId,
+                teamName: team.name,
+                coachName: setupCoachName.trim() || activeTeamPrimaryCoachName,
+                opponent,
+                locationType,
+                tournamentGame: false,
+                isTest: isTestMatch,
+                halfLength: halfLengthMinutes,
+                totalPeriods: 4,
+                matchDate,
+                matchTime,
+                attendingPlayers: attending,
+                absentPlayers: absent,
+                firstHalfStarterIds: starterIds,
+                matchPositions: positions,
+                firstHalfFormation: '5v5',
+                gkPlaysFullHalf: false,
+              })
+            } catch (err) {
+              setToast(err instanceof Error ? err.message : 'Failed to start game')
+            }
+          }}
+        />
+      )
+    }
 
     return (
       <>
@@ -3694,6 +4013,27 @@ function CoachDashboardScreen({
   }
 
   if (appMode === 'halftime') {
+    if (activeTeamSport === 'basketball') {
+      return (
+        <BasketballQuarterBreak
+          title={overtimePending ? 'Overtime lineup' : `Break · After Quarter ${currentPeriod}`}
+          teamName={matchTeamName}
+          opponent={matchOpponent}
+          homeScore={homeScore}
+          awayScore={awayScore}
+          players={players}
+          starters={halftimeSecondHalf}
+          onToggleStarter={setHalftimeStarter}
+          startLabel={overtimePending ? 'Start Overtime' : `Start Quarter ${Math.min(totalPeriods, currentPeriod + 1)}`}
+          canStart={canBeginSecondHalf}
+          onStart={() => {
+            if (overtimePending) void handleBeginOvertime()
+            else void handleBeginSecondHalf()
+          }}
+          onHome={() => setAppMode('basketball')}
+        />
+      )
+    }
     return (
       <>
         <HalftimePage
@@ -3780,6 +4120,23 @@ function CoachDashboardScreen({
     )
   }
 
+  if (appMode === 'recap' && matchId && activeTeamSport === 'basketball') {
+    return (
+      <BasketballGameRecap
+        matchId={matchId}
+        teamName={matchTeamName}
+        opponent={matchOpponent}
+        homeScore={homeScore}
+        awayScore={awayScore}
+        halfLengthMinutes={halfLengthMinutes}
+        players={players}
+        alreadyFinal={matchStatus === 'final'}
+        onHome={handleExitRecap}
+        onToast={setToast}
+      />
+    )
+  }
+
   if (appMode === 'recap' && matchId) {
     return (
       <>
@@ -3812,6 +4169,89 @@ function CoachDashboardScreen({
           onToast={setToast}
         />
       </>
+    )
+  }
+
+  if (activeTeamSport === 'basketball') {
+    return (
+      <ErrorBoundary sectionLabel="Live Match" resetKey={matchId} className="min-h-0 flex-1">
+        <BasketballLiveScreen
+          teamName={matchTeamName}
+          opponent={matchOpponent}
+          homeScore={homeScore}
+          awayScore={awayScore}
+          currentPeriod={currentPeriod}
+          totalPeriods={totalPeriods}
+          periodClockStarted={periodClockStarted}
+          running={running}
+          matchId={matchId}
+          players={players}
+          onLogPlay={handleBasketballPlay}
+          onSwap={handleLiveSwap}
+          onSubIn={handleLiveSubIn}
+          onStartPeriod={handleStartFirstHalf}
+          onEndPeriod={requestEndPeriod}
+          onEndGame={requestEndGame}
+          onHome={() => setAppMode('basketball')}
+          onDelete={canDeleteMatches ? () => setLiveDeleteConfirmOpen(true) : undefined}
+        />
+        {liveDeleteConfirmOpen && canDeleteMatches ? (
+          <ModalSuspense>
+            <DeleteMatchConfirmModal
+              open
+              matchLabel={
+                matchId
+                  ? `${matchTeamName || 'Team'} vs ${matchOpponent.trim() || 'Opponent'}`
+                  : undefined
+              }
+              busy={liveDeleting}
+              onCancel={() => {
+                if (!liveDeleting) setLiveDeleteConfirmOpen(false)
+              }}
+              onConfirm={() => void handleConfirmLiveDeleteMatch()}
+            />
+          </ModalSuspense>
+        ) : null}
+        {basketballTieOpen ? (
+          <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-4 sm:items-center">
+            <div className="w-full max-w-md space-y-3 rounded-2xl border-2 border-border bg-card p-4">
+              <h2 className="font-display text-xl font-black uppercase">Tied game</h2>
+              <p className="text-sm text-muted-foreground">
+                {homeScore}–{awayScore}. Start one overtime quarter, or end it as a tie.
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setBasketballTieOpen(false)
+                  setOvertimePending(true)
+                  void handleEnterHalftime()
+                }}
+                className="min-h-12 w-full rounded-xl bg-neon font-black uppercase tracking-wide text-neon-foreground"
+              >
+                Start overtime
+              </button>
+              <button
+                type="button"
+                disabled={endingMatch}
+                onClick={() => {
+                  setBasketballTieOpen(false)
+                  const clockSeconds = endWhistleSecondsRef.current ?? matchClockRef.current.get()
+                  setEndingMatch(true)
+                  void finishGame(clockSeconds, { endedOnTime: !isInAddedTime(clockSeconds) })
+                    .then(() => setToast('Match complete'))
+                    .catch((err) =>
+                      setToast(err instanceof Error ? err.message : 'Failed to end match'),
+                    )
+                    .finally(() => setEndingMatch(false))
+                }}
+                className="min-h-12 w-full rounded-xl border-2 border-border font-black uppercase tracking-wide"
+              >
+                End as a tie
+              </button>
+            </div>
+          </div>
+        ) : null}
+      </ErrorBoundary>
     )
   }
 

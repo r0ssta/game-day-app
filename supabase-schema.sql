@@ -11,7 +11,8 @@ create table if not exists public.teams (
   slug text not null,
   brand_color text not null default '#12141c',
   logo_url text,
-  format text not null default '9v9' check (format in ('6v6', '7v7', '9v9', '11v11')),
+  format text not null default '9v9' check (format in ('5v5', '6v6', '7v7', '9v9', '11v11')),
+  sport text not null default 'soccer' check (sport in ('soccer', 'basketball')),
   primary_coach_name text not null default '',
   age_group text,
   active_status boolean not null default true,
@@ -57,8 +58,8 @@ create table if not exists public.matches (
   match_time time,
   half_length integer not null default 30 check (half_length > 0),
   period_length integer not null default 30 check (period_length > 0),
-  total_periods integer not null default 2 check (total_periods in (2, 3)),
-  current_period integer not null default 1 check (current_period >= 1 and current_period <= 3),
+  total_periods integer not null default 2 check (total_periods in (2, 3, 4)),
+  current_period integer not null default 1 check (current_period >= 1 and current_period <= 5),
   -- Live match fields (required for in-game UI + resume)
   location text not null default '',
   location_type text not null default 'home' check (location_type in ('home', 'away')),
@@ -72,7 +73,7 @@ create table if not exists public.matches (
   period_start_time timestamptz,
   accumulated_seconds_before_pause integer not null default 0
     check (accumulated_seconds_before_pause >= 0),
-  period text not null default '1st' check (period in ('1st', '2nd', '3rd')),
+  period text not null default '1st' check (period in ('1st', '2nd', '3rd', '4th', 'OT')),
   status text not null default 'scheduled' check (status in (
     'scheduled',
     'live',
@@ -107,7 +108,8 @@ create table if not exists public.match_events (
     'stat_shot_on_target', 'stat_shot_off_target', 'stat_goal', 'stat_assist', 'stat_dribble',
     'stat_tackle', 'stat_save', 'stat_pass', 'stat_key_pass', 'stat_team_log',
     'pk_attempt', 'yellow_card', 'red_card',
-    'shot_home', 'shot_away', 'save_home', 'save_away', 'corner_home', 'corner_away'
+    'shot_home', 'shot_away', 'save_home', 'save_away', 'corner_home', 'corner_away',
+    'points_2', 'points_3', 'ft_make', 'ft_miss', 'foul'
   )),
   timestamp integer not null check (timestamp >= 0),
   event_notes text,
@@ -119,7 +121,8 @@ create table if not exists public.match_events (
   constraint match_events_player_required_check check (
     event_type in (
       'opponent_goal', 'formation_change', 'stat_team_log', 'pk_attempt',
-      'shot_home', 'shot_away', 'save_home', 'save_away', 'corner_home', 'corner_away'
+      'shot_home', 'shot_away', 'save_home', 'save_away', 'corner_home', 'corner_away',
+      'points_2', 'points_3', 'ft_make', 'ft_miss', 'foul'
     )
     or player_id is not null
   )
@@ -224,7 +227,7 @@ create table if not exists public.team_formations (
   slots jsonb not null,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  constraint team_formations_format_check check (format in ('6v6', '7v7', '9v9', '11v11')),
+  constraint team_formations_format_check check (format in ('5v5', '6v6', '7v7', '9v9', '11v11')),
   constraint team_formations_name_len check (char_length(btrim(name)) between 1 and 40),
   constraint team_formations_slots_array check (jsonb_typeof(slots) = 'array'),
   constraint team_formations_team_format_name_key unique (team_id, format, name)

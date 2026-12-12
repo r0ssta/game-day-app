@@ -106,6 +106,8 @@ export function PlayerDirectoryPanel({
       if (ageGroup !== 'all' && player.age_group !== ageGroup) return false
 
       const rosterTeamId = rosterTeamByPlayerId.get(player.id)
+      // Players rostered only on a team this list does not include (basketball) stay out of the soccer directory.
+      if (rosterTeamId && !teamNameById.has(rosterTeamId)) return false
       if (teamId === 'unassigned') {
         if (rosterTeamId) return false
       } else if (teamId !== 'all') {

@@ -140,17 +140,22 @@ export function AgeGroupPoolPanel({
     if (!seasonId) return []
     return pool.filter((player) => {
       if (!showArchived && !player.active_status) return false
-      if (!showAssigned && rosterTeamByPlayerId.has(player.id)) return false
+      const rosterTeamId = rosterTeamByPlayerId.get(player.id)
+      if (rosterTeamId && !teamNameById.has(rosterTeamId)) return false
+      if (!showAssigned && rosterTeamId) return false
       return true
     })
-  }, [pool, seasonId, showArchived, showAssigned, rosterTeamByPlayerId])
+  }, [pool, seasonId, showArchived, showAssigned, rosterTeamByPlayerId, teamNameById])
 
   const assignedCount = useMemo(
     () =>
       seasonId
-        ? pool.filter((player) => rosterTeamByPlayerId.has(player.id)).length
+        ? pool.filter((player) => {
+            const rosterTeamId = rosterTeamByPlayerId.get(player.id)
+            return Boolean(rosterTeamId && teamNameById.has(rosterTeamId))
+          }).length
         : 0,
-    [pool, rosterTeamByPlayerId, seasonId],
+    [pool, rosterTeamByPlayerId, seasonId, teamNameById],
   )
 
   return (

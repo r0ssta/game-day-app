@@ -7,6 +7,7 @@ import type {
   LogCardInput,
   LogFormationInput,
   LogGoalInput,
+  LogScoringPlayInput,
   LogPeriodInput,
   LogPkAttemptInput,
   UpdatePkAttemptInput,
@@ -95,6 +96,20 @@ export async function apiLogTeamEvent(
   input: LogTeamEventInput,
 ): Promise<MatchActionResult<{ eventType: string; pairedShot: boolean; deduped?: boolean }>> {
   return postMatchAction('/api/match/log-team-event', input)
+}
+
+export async function apiLogScoringPlay(
+  input: LogScoringPlayInput,
+): Promise<
+  MatchActionResult<{
+    homeScore: number
+    awayScore: number
+    points: number
+    foulOut: boolean
+    deduped?: boolean
+  }>
+> {
+  return postMatchAction('/api/match/log-scoring-play', input)
 }
 
 export async function apiLogGoal(
