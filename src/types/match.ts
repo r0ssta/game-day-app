@@ -3,9 +3,10 @@ export type Impact = 'neutral' | 'positive' | 'negative'
 /** Why a player left the match after being marked in. */
 export type AbsenceReason = 'injured' | 'left_early'
 
-/** Top-level app views: home → team | match_setup | reporting | recap_history | impact → match | halftime | penalty_shootout → recap → home */
+/** Top-level app views: home → team | match_setup | reporting | recap_history | impact → match | halftime | penalty_shootout → recap → home. `basketball` is the standalone court home. */
 export type AppMode =
   | 'home'
+  | 'basketball'
   | 'team'
   | 'match_setup'
   | 'reporting'

@@ -1360,26 +1360,6 @@ export function formatParentEventLine(
       case 'corner_away':
         line = `${minute} Corner · ${opponentLabel}`
         break
-      case 'points_2':
-      case 'points_3':
-      case 'ft_make':
-      case 'ft_miss':
-      case 'foul': {
-        const side = (event.eventNotes ?? '').startsWith('opponent') ? 'opponent' : 'us'
-        const who = side === 'opponent' ? opponentLabel : name
-        const label =
-          event.eventType === 'points_2'
-            ? '2 points'
-            : event.eventType === 'points_3'
-              ? '3 points'
-              : event.eventType === 'ft_make'
-                ? 'Free throw'
-                : event.eventType === 'ft_miss'
-                  ? 'Missed free throw'
-                  : 'Foul'
-        line = `${minute} ${label} · ${who}`
-        break
-      }
       case 'pk_attempt': {
         const notes = parsePkAttemptNotes(event.eventNotes)
         const resultLabel = notes?.result === 'make' ? 'Made' : notes?.result === 'miss' ? 'Missed' : 'Attempt'
@@ -1451,11 +1431,6 @@ export const PARENT_HUB_LIVE_EVENT_TYPES = [
   'corner_home',
   'corner_away',
   'pk_attempt',
-  'points_2',
-  'points_3',
-  'ft_make',
-  'ft_miss',
-  'foul',
 ] as const
 
 export type ParentHubLiveEventType = (typeof PARENT_HUB_LIVE_EVENT_TYPES)[number]

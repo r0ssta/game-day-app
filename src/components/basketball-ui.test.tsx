@@ -1,7 +1,9 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
+import { BasketballHome } from '@/components/BasketballHome'
 import { BasketballLiveScreen } from '@/components/BasketballLiveScreen'
+import { BasketballRecapView } from '@/components/BasketballGameRecap'
 import { BasketballMatchSetup } from '@/components/BasketballMatchSetup'
 import { BasketballQuarterBreak } from '@/components/BasketballQuarterBreak'
 import { BasketballSeasonReport } from '@/components/reporting/BasketballSeasonReport'
@@ -196,5 +198,61 @@ describe('basketball coach screens', () => {
     expect(html).toContain('Points against')
     expect(html).not.toContain('Clean sheet')
     expect(html).not.toContain('Corner')
+  })
+
+  it('creates a named team and adds players by name and number', () => {
+    const html = renderToStaticMarkup(
+      createElement(BasketballHome, {
+        teams: [{ id: 'bball-1', name: 'Capybaras' }],
+        activeTeamId: 'bball-1',
+        roster: [
+          rosterPlayer('p1', 'Ava'),
+          { ...rosterPlayer('p2', 'Bea'), number: 12 },
+        ],
+        rosterLoading: false,
+        hasLiveMatch: false,
+        onSelectTeam: () => undefined,
+        onCreateTeam: async () => undefined,
+        onAddPlayer: async () => undefined,
+        onRemovePlayer: async () => undefined,
+        onStartGame: () => undefined,
+        onResumeMatch: () => undefined,
+        onOpenMatchRecap: () => undefined,
+        onBack: () => undefined,
+        onToast: () => undefined,
+      }),
+    )
+    expect(html).toContain('Basketball')
+    expect(html).toContain('Create a team')
+    expect(html).toContain('Capybaras')
+    expect(html).toContain('Add player')
+    expect(html).toContain('Start game')
+    expect(html).toContain('Ava')
+    expect(html).toContain('12')
+    expect(html).not.toContain('Age group')
+    expect(html).not.toContain('Indoor or outdoor')
+    expect(html).not.toContain('Club Admin')
+  })
+
+  it('recaps points, fouls, and minutes', () => {
+    const html = renderToStaticMarkup(
+      createElement(BasketballRecapView, {
+        teamName: 'Capybaras',
+        opponent: 'Rivals',
+        homeScore: 42,
+        awayScore: 38,
+        rows: [
+          { id: 'p1', name: 'Ava Player', number: 4, minutes: '18m', points: 11, fouls: 2 },
+        ],
+        onHome: () => undefined,
+      }),
+    )
+    expect(html).toContain('42–38')
+    expect(html).toContain('Ava Player')
+    expect(html).toContain('11 pts')
+    expect(html).toContain('2 fouls')
+    expect(html).toContain('18m')
+    expect(html).not.toContain('Goals')
+    expect(html).not.toContain('Parent')
   })
 })

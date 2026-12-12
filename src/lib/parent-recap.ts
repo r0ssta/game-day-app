@@ -134,7 +134,6 @@ export async function draftParentFacingRecapWithAi(
     teamName: string
     opponent: string
     scoreLine: string
-    sport?: 'soccer' | 'basketball'
   },
 ): Promise<string> {
   const apiKey = String(import.meta.env.VITE_OPENAI_API_KEY ?? '').trim()
@@ -160,9 +159,7 @@ export async function draftParentFacingRecapWithAi(
         {
           role: 'system',
           content:
-            (context.sport === 'basketball'
-              ? 'You write short parent-friendly youth basketball game recaps for a club email. '
-              : 'You write short parent-friendly youth soccer match recaps for a club email. ') +
+            'You write short parent-friendly youth soccer match recaps for a club email. ' +
             'Be warm, constructive, and team-focused. Never name individual players for criticism. ' +
             'Never mention plus/minus, ratings, grades, or developmental tags. ' +
             'Neutralize harsh or overly critical feedback into general team themes. ' +

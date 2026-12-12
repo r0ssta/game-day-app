@@ -134,7 +134,6 @@ type ClubAdminTeam = {
   name: string
   ageGroup?: string | null
   activeStatus?: boolean
-  sport?: 'soccer' | 'basketball'
 }
 
 type ClubAdminScreenProps = {
@@ -148,7 +147,6 @@ type ClubAdminScreenProps = {
   onCreateTeam: (input: {
     name?: string
     ageGroup: AgeGroup
-    sport?: 'soccer' | 'basketball'
   }) => Promise<string | void>
   onUpdateTeam: (
     teamId: string,
@@ -234,7 +232,6 @@ export function ClubAdminScreen({
   >({})
 
   const seasonVenue = normalizeVenue(activeSeason?.venue)
-  const [newTeamSport, setNewTeamSport] = useState<'soccer' | 'basketball'>('soccer')
   const [newTeamName, setNewTeamName] = useState('')
   const [newTeamVenue, setNewTeamVenue] = useState<Venue>(seasonVenue)
   const [newTeamAgeGroup, setNewTeamAgeGroup] = useState<AgeGroup>(
@@ -301,7 +298,7 @@ export function ClubAdminScreen({
     setCreateTeamBusy(true)
     try {
       const name = newTeamName.trim() || defaultTeamNameForAgeGroup(newTeamAgeGroup, clubName)
-      await onCreateTeam({ name, ageGroup: newTeamAgeGroup, sport: newTeamSport })
+      await onCreateTeam({ name, ageGroup: newTeamAgeGroup })
       setNewTeamName('')
       onToast(`Created ${formatTeamDisplayName(name, newTeamAgeGroup)}`)
     } catch (err) {
@@ -834,13 +831,9 @@ export function ClubAdminScreen({
                             <VenueBadge venue={venueForAgeGroup(team.ageGroup)} />
                           </p>
                           <p className="text-xs font-semibold text-muted-foreground">
-                            {team.sport === 'basketball'
-                              ? 'Basketball · 5v5'
-                              : team.ageGroup
-                                ? ageGroupFormatHint(
-                                    normalizeAgeGroup(team.ageGroup) ?? 'U13',
-                                  )
-                                : 'No age group set'}
+                            {team.ageGroup
+                              ? ageGroupFormatHint(normalizeAgeGroup(team.ageGroup) ?? 'U13')
+                              : 'No age group set'}
                           </p>
                         </div>
                         <button
@@ -920,33 +913,6 @@ export function ClubAdminScreen({
             </h3>
             <div className="space-y-1.5">
               <span className="text-xs font-bold uppercase tracking-widest text-muted-foreground">
-                Sport
-              </span>
-              <div className="grid grid-cols-2 gap-2">
-                {(['soccer', 'basketball'] as const).map((option) => (
-                  <button
-                    key={option}
-                    type="button"
-                    onClick={() => setNewTeamSport(option)}
-                    className={`min-h-11 rounded-xl border-2 text-xs font-bold uppercase tracking-wide ${
-                      newTeamSport === option
-                        ? 'border-neon bg-neon/15 text-foreground'
-                        : 'border-border text-muted-foreground'
-                    }`}
-                  >
-                    {option}
-                  </button>
-                ))}
-              </div>
-            </div>
-            {newTeamSport === 'basketball' ? (
-              <p className="text-xs font-semibold text-muted-foreground">
-                5v5 · four quarters. Soccer age bands stay on soccer teams.
-              </p>
-            ) : null}
-            {newTeamSport === 'soccer' ? (
-            <div className="space-y-1.5">
-              <span className="text-xs font-bold uppercase tracking-widest text-muted-foreground">
                 Indoor or outdoor
               </span>
               <VenueToggle
@@ -958,7 +924,6 @@ export function ClubAdminScreen({
                 }}
               />
             </div>
-            ) : null}
             <label className="block space-y-1.5">
               <span className="text-xs font-bold uppercase tracking-widest text-muted-foreground">
                 Age group
@@ -970,13 +935,9 @@ export function ClubAdminScreen({
                 }}
                 className="min-h-12 w-full touch-manipulation rounded-xl border-2 border-border bg-background px-3 text-sm font-bold text-foreground"
               >
-                {(newTeamSport === 'basketball'
-                  ? ageGroupsForVenue('outdoor')
-                  : ageGroupsForVenue(newTeamVenue)
-                ).map((group) => (
+                {ageGroupsForVenue(newTeamVenue).map((group) => (
                   <option key={group} value={group}>
-                    {ageGroupLabel(group)}
-                    {newTeamSport === 'soccer' ? ` (${formatForAgeGroup(group)})` : ''}
+                    {ageGroupLabel(group)} ({formatForAgeGroup(group)})
                   </option>
                 ))}
               </select>

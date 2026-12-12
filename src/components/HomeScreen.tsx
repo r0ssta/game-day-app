@@ -33,6 +33,7 @@ type HomeScreenProps = {
   onReporting: () => void
   onViewRecaps: () => void
   onResumeMatch: () => void
+  onOpenBasketball: () => void
 }
 
 export function HomeScreen({
@@ -58,6 +59,7 @@ export function HomeScreen({
   onReporting,
   onViewRecaps,
   onResumeMatch,
+  onOpenBasketball,
 }: HomeScreenProps) {
   const teamReady = Boolean(activeTeamId)
 
@@ -247,6 +249,14 @@ export function HomeScreen({
             description="Match history, recaps, and season insights"
             disabled={!teamReady}
             onClick={onReporting}
+          />
+
+          <HomeActionButton
+            icon={<Play className="size-7 text-athletic" strokeWidth={2.5} />}
+            title="Basketball"
+            description="Create a team, add players, and run a court game"
+            disabled={hasActiveMatch}
+            onClick={onOpenBasketball}
           />
 
           {!teamReady && (

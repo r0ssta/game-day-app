@@ -1358,7 +1358,7 @@ export function useGameDayApp() {
   }, [appMode, selectedTeamId, teams, clubStaffCoachNames])
 
   useEffect(() => {
-    if (appMode !== 'match_setup' || !selectedTeamId) return
+    if ((appMode !== 'match_setup' && appMode !== 'basketball') || !selectedTeamId) return
 
     let cancelled = false
 
@@ -1367,7 +1367,7 @@ export function useGameDayApp() {
         await loadTeamRoster(selectedTeamId)
       } catch (err) {
         if (!cancelled) {
-          console.warn('[match_setup] roster load failed', err)
+          console.warn('[roster] roster load failed', err)
         }
       }
     })()
@@ -1975,9 +1975,14 @@ export function useGameDayApp() {
       ageGroup?: AgeGroup
     }) => {
       if (!selectedTeamId) throw new Error('Select a team before adding players')
-      if (!activeSeason) throw new Error('No active season — create one in Club Admin')
-
       const team = teams.find((entry) => entry.id === selectedTeamId)
+      if (!activeSeason) {
+        throw new Error(
+          isBasketballTeam(team)
+            ? 'This club has no season on file yet, so players cannot be saved.'
+            : 'No active season — create one in Club Admin',
+        )
+      }
       const ageGroup = input.ageGroup ?? resolveTeamAgeGroup(team?.age_group)
       const jersey = assertJerseyNumber(input.jersey)
       if (rosterHasJersey(masterRoster, jersey)) {
@@ -2187,7 +2192,13 @@ export function useGameDayApp() {
 
       try {
         const coachId = await resolveCoachIdForName(input.coachName, currentClubId)
-        if (!activeSeason) throw new Error('No active season — create one in Club Admin')
+        if (!activeSeason) {
+          throw new Error(
+            basketballMatch
+              ? 'This club has no season on file yet, so the game cannot be saved.'
+              : 'No active season — create one in Club Admin',
+          )
+        }
         const teamAge = matchTeam?.age_group
         if (
           !basketballMatch &&
@@ -2447,7 +2458,13 @@ export function useGameDayApp() {
       let createdMatchId: string | null = null
       try {
         const coachId = await resolveCoachIdForName(input.coachName, currentClubId)
-        if (!activeSeason) throw new Error('No active season — create one in Club Admin')
+        if (!activeSeason) {
+          throw new Error(
+            basketballMatch
+              ? 'This club has no season on file yet, so the game cannot be saved.'
+              : 'No active season — create one in Club Admin',
+          )
+        }
         const teamAge = matchTeam?.age_group
         if (
           !basketballMatch &&

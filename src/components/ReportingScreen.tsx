@@ -8,7 +8,6 @@ import {
   ReportingTabBar,
   type ReportingTab,
 } from '@/components/reporting/ReportingTabBar'
-import { BasketballSeasonReport } from '@/components/reporting/BasketballSeasonReport'
 import { SeasonDetailsTab } from '@/components/reporting/SeasonDetailsTab'
 import {
   emptyPlayerSeasonStats,
@@ -33,7 +32,6 @@ type ReportingScreenProps = {
   onViewRecaps: () => void
   onOpenImpact?: () => void
   showCorners?: boolean
-  sport?: 'soccer' | 'basketball'
   onRefreshRoster: () => Promise<void>
   onBackToHome: () => void
 }
@@ -50,7 +48,6 @@ export function ReportingScreen({
   onViewRecaps,
   onOpenImpact,
   showCorners = true,
-  sport = 'soccer',
   onRefreshRoster,
   onBackToHome,
 }: ReportingScreenProps) {
@@ -159,15 +156,6 @@ export function ReportingScreen({
           </div>
         ) : (
           <>
-            {sport === 'basketball' ? (
-              <BasketballSeasonReport
-                teamName={activeTeamName}
-                data={reportData}
-                roster={teamRoster}
-                onOpenMatchRecap={onOpenMatchRecap}
-              />
-            ) : (
-              <>
             <ReportingTabBar activeTab={activeTab} onTabChange={setActiveTab} />
 
             {activeTab === 'matches' ? (
@@ -197,8 +185,6 @@ export function ReportingScreen({
                 showCorners={showCorners}
               />
             ) : null}
-              </>
-            )}
           </>
         )}
       </div>
