@@ -118,7 +118,7 @@ create table if not exists public.match_events (
   created_at timestamptz not null default now(),
   constraint match_events_player_required_check check (
     event_type in (
-      'opponent_goal', 'formation_change', 'stat_team_log', 'pk_attempt',
+      'goal', 'opponent_goal', 'formation_change', 'stat_team_log', 'pk_attempt',
       'shot_home', 'shot_away', 'save_home', 'save_away', 'corner_home', 'corner_away'
     )
     or player_id is not null
