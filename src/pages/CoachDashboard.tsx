@@ -3736,6 +3736,7 @@ function CoachDashboardScreen({
           canBeginSecondHalf={canBeginSecondHalf}
           onBackToHome={() => setAppMode('home')}
           activeTeamFormat={activeTeamFormat}
+          gkPlaysFullHalf={gkPlaysFullHalf}
           teamId={activeTeamId}
           matchId={matchId}
           otherStaff={otherStaff}

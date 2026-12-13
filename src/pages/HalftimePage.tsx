@@ -59,6 +59,8 @@ export type HalftimePageProps = {
   canBeginSecondHalf: boolean
   onBackToHome: () => void
   activeTeamFormat: TeamFormat
+  /** When true, the goalkeeper already on the field keeps the gloves in the suggestion. */
+  gkPlaysFullHalf: boolean
   teamId: string | null
   matchId: string | null
   otherStaff?: MatchPresenceMember[]
@@ -93,6 +95,7 @@ export function HalftimePage({
   canBeginSecondHalf,
   onBackToHome,
   activeTeamFormat,
+  gkPlaysFullHalf,
   teamId,
   matchId,
   otherStaff = [],
@@ -194,6 +197,8 @@ export function HalftimePage({
             number: player.number,
             isGuest: player.isGuest,
             matchPosition: player.matchPosition,
+            primaryPosition: player.primaryPosition,
+            secondaryPosition: player.secondaryPosition,
             minutesLabel: formatPlayingTimeBarLabel(fieldSeconds, gkSeconds),
             fieldSeconds,
             gkSeconds,
@@ -210,6 +215,7 @@ export function HalftimePage({
           teamId={teamId}
           onAssignStarter={onAssignSecondHalfStarter}
           onRemoveStarter={onRemoveSecondHalfStarter}
+          halftimeAssist={{ keepGoalkeeper: gkPlaysFullHalf }}
           onSetAttending={
             onBringIn
               ? (playerId, attending) => {

@@ -11,6 +11,15 @@ export type ChangelogRelease = {
 /** Newest release first. `version` is compared to `last_seen_version`. */
 export const CHANGELOG: ChangelogRelease[] = [
   {
+    version: '2026.12.13',
+    date: 'December 13, 2026',
+    title: 'Halftime in one tap',
+    features: [
+      'Clear the whole pitch at the break instead of taking players off one by one',
+      'The next lineup puts the lowest minutes on first, and players who did not start when those minutes are tied',
+    ],
+  },
+  {
     version: '2026.11.16',
     date: 'November 16, 2026',
     title: 'Edit goals and share the pitch',
