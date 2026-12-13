@@ -84,6 +84,10 @@ type FormationPitchProps = {
    */
   children?: ReactNode
   className?: string
+  /** Live match: cap the phone pitch near 42dvh so the bench stays on screen. */
+  capPhonePitch?: boolean
+  /** Classes for the pitch column wrapper (live phone frame). */
+  pitchFrameClassName?: string
 }
 
 function formatJersey(number: number | null) {
@@ -196,7 +200,7 @@ function SlotLabelSheet({
 
 function slotBadgeClass(needsSubCue: boolean, selected: boolean, dropHighlight: boolean | undefined, didNotStart: boolean | undefined) {
   return cn(
-    'relative flex h-[4.75rem] w-[5.25rem] flex-col items-center justify-center rounded-2xl border-2 px-1 py-1 shadow-lg',
+    'relative flex h-14 w-16 flex-col items-center justify-center rounded-2xl border-2 px-1 py-0.5 shadow-lg md:h-[4.75rem] md:w-[5.25rem] md:py-1',
     needsSubCue
       ? 'border-amber-500 bg-amber-300 text-slate-900 ring-2 ring-amber-400/45'
       : 'bg-neon text-neon-foreground',
@@ -241,7 +245,7 @@ function SlotPlayerBadge({
           <span
             className={cn(
               'mt-0.5 max-w-full text-center font-display font-black tabular-nums leading-none tracking-tight',
-              player.minutesLabel.length > 4 ? 'text-[11px]' : 'text-xl',
+              player.minutesLabel.length > 4 ? 'text-[10px] md:text-[11px]' : 'text-sm md:text-xl',
               player.needsSubCue && 'text-amber-950',
             )}
             title={
@@ -285,7 +289,7 @@ function LiveSlotPlayerBadge({
           player={liveClock.player}
           periodStartRemaining={liveClock.halfLengthSeconds}
           emphasize={needsSubCue}
-          className="mt-0.5 max-w-full text-center text-xl tracking-tight"
+          className="mt-0.5 max-w-full text-center text-sm tracking-tight md:text-xl"
         />
       }
     />
@@ -330,11 +334,11 @@ function SlotPlayerBadgeBody({
           <GripVertical className="size-3" strokeWidth={2.5} aria-hidden />
         </span>
       ) : null}
-      <span className="max-w-full truncate text-sm font-bold leading-none">
+      <span className="max-w-full truncate text-xs font-bold leading-none md:text-sm">
         {player.shortName ?? player.name}
       </span>
       {minutes}
-      <span className="mt-0.5 text-[9px] font-semibold leading-none tabular-nums opacity-60">
+      <span className="mt-0.5 text-[8px] font-semibold leading-none tabular-nums opacity-60 md:text-[9px]">
         {formatJersey(player.number)}
       </span>
     </div>
@@ -596,6 +600,8 @@ export function FormationPitch({
   onSlotsChange,
   children,
   className,
+  capPhonePitch = false,
+  pitchFrameClassName,
 }: FormationPitchProps) {
   const [pitchSlots, setPitchSlots] = useState<FormationSlot[]>(() =>
     cloneFormationSlots(formation.slots),
@@ -682,8 +688,11 @@ export function FormationPitch({
   }
 
   const pitch = (
-    <div ref={pitchSurfaceRef}>
-      <SoccerPitchSurface>
+    <div
+      ref={pitchSurfaceRef}
+      className={capPhonePitch ? 'h-full w-full md:h-auto' : undefined}
+    >
+      <SoccerPitchSurface capPhoneHeight={capPhonePitch}>
         {pitchSlots.map((slot) => {
           const playerId = slotAssignments[slot.id] ?? null
           const player = playerId ? playerById.get(playerId) ?? null : null
@@ -721,7 +730,13 @@ export function FormationPitch({
 
   const content = (
     <div className={cn(className)}>
-      <div className="min-w-0 shrink-0">{pitch}</div>
+      <div className={cn('min-w-0 shrink-0', pitchFrameClassName)}>
+        {capPhonePitch ? (
+          <div className="absolute inset-0 md:static">{pitch}</div>
+        ) : (
+          pitch
+        )}
+      </div>
       {children}
     </div>
   )
