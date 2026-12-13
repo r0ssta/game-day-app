@@ -27,6 +27,8 @@ test.describe('coach whats new', () => {
     await injectStaffSession(page)
     await page.goto('/')
     await expect(page.getByRole('heading', { name: 'Staff Login' })).toHaveCount(0)
+    // The dashboard remounts when `/` is rewritten to the team path, which closes this sheet.
+    await expect(page).toHaveURL(/\/coach\/teams\/[^/]+\/?$/)
 
     const unread = page.getByRole('button', { name: /what's new, new updates available/i })
     await expect(unread).toBeVisible()
