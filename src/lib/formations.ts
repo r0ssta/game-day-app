@@ -76,6 +76,20 @@ export const FORMATIONS: Formation[] = [
     ],
   },
   {
+    id: '3-1-2',
+    label: '3-1-2',
+    format: '7v7',
+    slots: [
+      { id: 'gk', role: 'GK', label: 'GK', x: 50, y: 90 },
+      { id: 'def-l', role: 'DEF', label: 'LCB', x: 28, y: 76 },
+      { id: 'def-c', role: 'DEF', label: 'CB', x: 50, y: 78 },
+      { id: 'def-r', role: 'DEF', label: 'RCB', x: 72, y: 76 },
+      { id: 'mid', role: 'MID', label: 'CM', x: 50, y: 52 },
+      { id: 'fwd-l', role: 'FWD', label: 'LF', x: 36, y: 26 },
+      { id: 'fwd-r', role: 'FWD', label: 'RF', x: 64, y: 26 },
+    ],
+  },
+  {
     id: '3-3-2',
     label: '3-3-2',
     format: '9v9',

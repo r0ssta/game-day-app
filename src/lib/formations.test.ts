@@ -12,6 +12,7 @@ import {
 describe('resolveFormationIdForFormat', () => {
   it('keeps a formation that already matches the team format', () => {
     expect(resolveFormationIdForFormat('3-2-1', '7v7')).toBe('3-2-1')
+    expect(resolveFormationIdForFormat('3-1-2', '7v7')).toBe('3-1-2')
     expect(resolveFormationIdForFormat('3-3-2', '9v9')).toBe('3-3-2')
   })
 
@@ -26,6 +27,22 @@ describe('getFormationById', () => {
     const formation = getFormationById('3-3-2', '7v7')
     expect(formation.id).toBe('2-3-1')
     expect(formation.slots).toHaveLength(7)
+  })
+
+  it('offers 3-1-2 as a seven-a-side shape with a back three and two forwards', () => {
+    const formation = getFormationById('3-1-2', '7v7')
+    expect(formation.id).toBe('3-1-2')
+    expect(formation.format).toBe('7v7')
+    expect(formation.slots.map((slot) => slot.role)).toEqual([
+      'GK',
+      'DEF',
+      'DEF',
+      'DEF',
+      'MID',
+      'FWD',
+      'FWD',
+    ])
+    expect(resolveFormationIdForFormat('3-1-2', '6v6')).toBe('2-2-1')
   })
 })
 
@@ -192,6 +209,10 @@ describe('remapFormationSlotAssignments', () => {
       ['4-5-1', '4-3-3', '11v11'],
       ['2-3-1', '3-2-1', '7v7'],
       ['3-2-1', '2-3-1', '7v7'],
+      ['2-3-1', '3-1-2', '7v7'],
+      ['3-1-2', '2-3-1', '7v7'],
+      ['3-2-1', '3-1-2', '7v7'],
+      ['3-1-2', '3-2-1', '7v7'],
       ['3-3-2', '4-3-1', '9v9'],
       ['4-3-1', '3-3-2', '9v9'],
       ['3-2-3', '3-3-2', '9v9'],

@@ -44,6 +44,7 @@ describe('playersForTacticSide', () => {
     expect(tacticFormationsForFormat('7v7').map((formation) => formation.label)).toEqual([
       '2-3-1',
       '3-2-1',
+      '3-1-2',
     ])
     expect(getDefaultFormationId('11v11')).toBe(tacticFormationsForFormat('11v11')[0]?.id)
   })
