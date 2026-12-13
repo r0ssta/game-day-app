@@ -11,6 +11,14 @@ export type ChangelogRelease = {
 /** Newest release first. `version` is compared to `last_seen_version`. */
 export const CHANGELOG: ChangelogRelease[] = [
   {
+    version: '2026.12.13.3',
+    date: 'December 13, 2026',
+    title: 'Sub from the bench',
+    features: [
+      'Tap a bench player to choose who they replace. Mark out stays at the bottom of that list',
+    ],
+  },
+  {
     version: '2026.12.13.2',
     date: 'December 13, 2026',
     title: 'Bench players due to come on',

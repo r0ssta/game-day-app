@@ -91,6 +91,15 @@ export type LiveTacticalPitchHandle = {
 type SubSheetState =
   | { mode: 'substitute'; slotId: string; fieldPlayerId: string }
   | { mode: 'insert'; slotId: string }
+  | { mode: 'sub-in-for'; benchPlayerId: string }
+
+type BenchSubTarget = {
+  slotId: string
+  position: string
+  fieldPlayerId: string | null
+  player: MatchPlayer | null
+  displayName: string
+}
 
 type FieldSelection = {
   slotId: string
@@ -197,7 +206,7 @@ function BenchPlayerRow({
               needsEntryCue ? 'text-amber-950' : 'text-blue-400',
             )}
           />
-          {actionLabel === 'Swap in' || actionLabel === 'Insert' ? (
+          {actionLabel === 'Swap in' || actionLabel === 'Insert' || actionLabel === 'Sub in' ? (
             <span
               className={cn(
                 'shrink-0 text-[10px] font-bold uppercase tracking-wide md:hidden',
@@ -333,6 +342,135 @@ function SubstituteSheet({
             )}
           </div>
         </div>
+      </div>
+    </div>
+  )
+}
+
+function SubInForSheet({
+  benchName,
+  replacements,
+  openSpots,
+  onPick,
+  onMarkOut,
+  onClose,
+}: {
+  benchName: string
+  replacements: BenchSubTarget[]
+  openSpots: BenchSubTarget[]
+  onPick: (target: BenchSubTarget) => void
+  onMarkOut?: () => void
+  onClose: () => void
+}) {
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center">
+      <button
+        type="button"
+        aria-label="Close"
+        className="absolute inset-0 bg-black/50"
+        onClick={onClose}
+      />
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={`Sub in ${benchName}`}
+        className="relative z-10 flex max-h-[85vh] w-full max-w-lg flex-col rounded-t-2xl border border-border bg-card shadow-2xl sm:rounded-2xl"
+      >
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-4 py-3">
+          <div className="min-w-0">
+            <h3 className="font-display text-lg font-bold uppercase tracking-wide text-foreground">
+              Sub in
+            </h3>
+            <p className="truncate text-sm font-semibold text-muted-foreground">{benchName}</p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-secondary text-foreground active:scale-95"
+            aria-label="Close sub in sheet"
+          >
+            <X className="size-5" />
+          </button>
+        </div>
+
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-4">
+          {replacements.length > 0 ? (
+            <div>
+              <h4 className="mb-2 text-xs font-bold uppercase tracking-widest text-muted-foreground">
+                Who are they replacing?
+              </h4>
+              <ul className="space-y-2">
+                {replacements.map((target) => (
+                  <li key={target.slotId}>
+                    <button
+                      type="button"
+                      onClick={() => onPick(target)}
+                      aria-label={`Sub in for ${target.position} ${target.displayName}`}
+                      className="flex min-h-16 w-full touch-manipulation items-center gap-3 rounded-xl border-2 border-border bg-secondary/40 px-3 py-2 text-left active:scale-[0.98] active:border-athletic"
+                    >
+                      <span className="flex h-11 min-w-12 shrink-0 items-center justify-center rounded-lg bg-neon/20 px-2 text-sm font-black uppercase tracking-wide text-neon">
+                        {target.position}
+                      </span>
+                      <span className="min-w-0 flex-1 truncate text-base font-bold text-foreground">
+                        {target.displayName}
+                      </span>
+                      {target.player ? (
+                        <LivePlayingTimeLabel
+                          player={target.player}
+                          className="text-xl text-blue-400"
+                        />
+                      ) : null}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : openSpots.length === 0 ? (
+            <p className="py-4 text-center text-sm text-muted-foreground">Nobody is on the field.</p>
+          ) : null}
+
+          {openSpots.length > 0 ? (
+            <div>
+              <h4 className="mb-2 text-xs font-bold uppercase tracking-widest text-muted-foreground">
+                Open spot
+              </h4>
+              <ul className="space-y-2">
+                {openSpots.map((target) => (
+                  <li key={target.slotId}>
+                    <button
+                      type="button"
+                      onClick={() => onPick(target)}
+                      aria-label={`Put them in at open ${target.position}`}
+                      className="flex min-h-16 w-full touch-manipulation items-center gap-3 rounded-xl border-2 border-dashed border-border bg-card px-3 py-2 text-left active:scale-[0.98] active:border-athletic"
+                    >
+                      <span className="flex h-11 min-w-12 shrink-0 items-center justify-center rounded-lg bg-neon/20 px-2 text-sm font-black uppercase tracking-wide text-neon">
+                        {target.position}
+                      </span>
+                      <span className="min-w-0 flex-1 truncate text-base font-bold text-muted-foreground">
+                        Open
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+        </div>
+
+        {onMarkOut ? (
+          <div className="shrink-0 border-t border-border px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+            <button
+              type="button"
+              onClick={onMarkOut}
+              className="flex min-h-14 w-full touch-manipulation flex-col items-center justify-center rounded-xl border-2 border-danger/40 bg-danger/10 px-4 py-2 text-danger active:scale-[0.98]"
+            >
+              <span className="text-sm font-black uppercase tracking-wide">Mark out</span>
+              <span className="text-[11px] font-semibold text-danger/80">
+                Injured, left early, or no reason
+              </span>
+            </button>
+          </div>
+        ) : null}
       </div>
     </div>
   )
@@ -681,7 +819,7 @@ export const LiveTacticalPitch = forwardRef<LiveTacticalPitchHandle, LiveTactica
 
     const handlePickBench = useCallback(
       (benchPlayerId: string) => {
-        if (!sheet) return
+        if (!sheet || sheet.mode === 'sub-in-for') return
         const tacticalPosition = slotPosition(sheet.slotId)
         const benchPlayer = playerById.get(benchPlayerId)
         if (!benchPlayer) return
@@ -699,6 +837,46 @@ export const LiveTacticalPitch = forwardRef<LiveTacticalPitchHandle, LiveTactica
         if (fieldCount >= maxFieldPlayers) return
         onSubIn(benchPlayerId, tacticalPosition)
         applySlotDraft({ ...slotAssignments, [sheet.slotId]: benchPlayerId })
+        flashPlayers([benchPlayerId])
+        setSheet(null)
+      },
+      [
+        sheet,
+        slotPosition,
+        playerById,
+        onSwap,
+        onSubIn,
+        onFieldPlayers.length,
+        occupiedSlotPlayerIds.size,
+        maxFieldPlayers,
+        flashPlayers,
+        lineupDraftLocked,
+        slotAssignments,
+        applySlotDraft,
+      ],
+    )
+
+    const handleSubInForPick = useCallback(
+      (target: BenchSubTarget) => {
+        if (!sheet || sheet.mode !== 'sub-in-for') return
+        const benchPlayerId = sheet.benchPlayerId
+        const tacticalPosition = slotPosition(target.slotId)
+        const benchPlayer = playerById.get(benchPlayerId)
+        if (!benchPlayer || benchPlayer.isSentOff) return
+        if (!lineupDraftLocked && benchPlayer.isOnField) return
+
+        if (target.fieldPlayerId) {
+          onSwap(benchPlayerId, target.fieldPlayerId, tacticalPosition)
+          applySlotDraft({ ...slotAssignments, [target.slotId]: benchPlayerId })
+          flashPlayers([benchPlayerId, target.fieldPlayerId])
+          setSheet(null)
+          return
+        }
+
+        const fieldCount = lineupDraftLocked ? occupiedSlotPlayerIds.size : onFieldPlayers.length
+        if (fieldCount >= maxFieldPlayers) return
+        onSubIn(benchPlayerId, tacticalPosition)
+        applySlotDraft({ ...slotAssignments, [target.slotId]: benchPlayerId })
         flashPlayers([benchPlayerId])
         setSheet(null)
       },
@@ -789,8 +967,67 @@ export const LiveTacticalPitch = forwardRef<LiveTacticalPitchHandle, LiveTactica
       })
     }
 
+    const benchSubIn = sheet?.mode === 'sub-in-for' ? sheet : null
+
+    const benchSubOptions = useMemo(() => {
+      const empty = { replacements: [] as BenchSubTarget[], openSpots: [] as BenchSubTarget[] }
+      if (!benchSubIn) return empty
+
+      const fieldCount = lineupDraftLocked ? occupiedSlotPlayerIds.size : onFieldPlayers.length
+      const canInsert = fieldCount < maxFieldPlayers
+      const replacements: BenchSubTarget[] = []
+      const openSpots: BenchSubTarget[] = []
+      const slots = [...formation.slots].sort((a, b) => a.y - b.y || a.x - b.x)
+
+      for (const slot of slots) {
+        const playerId = displaySlotAssignments[slot.id] ?? null
+        const position = resolveSlotLabel(slot, slotLabelOverrides)
+        if (playerId) {
+          if (playerId === benchSubIn.benchPlayerId) continue
+          const player = playerById.get(playerId)
+          if (!player) continue
+          if (!lineupDraftLocked && !player.isOnField) continue
+          replacements.push({
+            slotId: slot.id,
+            position,
+            fieldPlayerId: playerId,
+            player,
+            displayName: formatPlayerLabel(player, sidelineNameMap),
+          })
+          continue
+        }
+        if (!canInsert) continue
+        openSpots.push({
+          slotId: slot.id,
+          position,
+          fieldPlayerId: null,
+          player: null,
+          displayName: 'Open',
+        })
+      }
+
+      return { replacements, openSpots }
+    }, [
+      benchSubIn,
+      lineupDraftLocked,
+      occupiedSlotPlayerIds.size,
+      onFieldPlayers.length,
+      maxFieldPlayers,
+      formation.slots,
+      displaySlotAssignments,
+      slotLabelOverrides,
+      playerById,
+      sidelineNameMap,
+    ])
+
+    const benchSubName = useMemo(() => {
+      if (!benchSubIn) return ''
+      const player = playerById.get(benchSubIn.benchPlayerId)
+      return player ? formatPlayerLabel(player, sidelineNameMap) : 'Player'
+    }, [benchSubIn, playerById, sidelineNameMap])
+
     const sheetTitle = useMemo(() => {
-      if (!sheet) return ''
+      if (!sheet || sheet.mode === 'sub-in-for') return ''
       if (sheet.mode === 'substitute') {
         const player = playerById.get(sheet.fieldPlayerId)
         const name = player ? formatPlayerLabel(player, sidelineNameMap) : 'Player'
@@ -866,7 +1103,8 @@ export const LiveTacticalPitch = forwardRef<LiveTacticalPitchHandle, LiveTactica
 
         <p className="hidden text-sm text-muted-foreground md:block">
           Tap a player, then tap another slot to move or swap positions. Tap the same player again
-          (or Substitute) to bring someone on. Tap a bench player to mark them out. Amber on the
+          (or Substitute) to bring someone on. Tap a bench player to choose who they replace — Mark
+          out is at the bottom of that list. Amber on the
           pitch means a long stint (~75% of the half). Amber on the bench means they need to come
           on soon to play at least half of it.
         </p>
@@ -976,11 +1214,9 @@ export const LiveTacticalPitch = forwardRef<LiveTacticalPitchHandle, LiveTactica
                       onTap={
                         selection
                           ? () => handleBenchTapWhileSelected(player.id)
-                          : onMarkOut
-                            ? () => setMarkOutPlayerId(player.id)
-                            : undefined
+                          : () => setSheet({ mode: 'sub-in-for', benchPlayerId: player.id })
                       }
-                      actionLabel={selection ? 'Swap in' : onMarkOut ? 'Mark out' : undefined}
+                      actionLabel={selection ? 'Swap in' : 'Sub in'}
                       onSetImpact={
                         onSetImpact ? (impact) => onSetImpact(player.id, impact) : undefined
                       }
@@ -1097,7 +1333,7 @@ export const LiveTacticalPitch = forwardRef<LiveTacticalPitchHandle, LiveTactica
           />
         ) : null}
 
-        {sheet ? (
+        {sheet && sheet.mode !== 'sub-in-for' ? (
           <SubstituteSheet
             title={sheetTitle}
             benchPlayers={benchPlayers}
@@ -1105,6 +1341,24 @@ export const LiveTacticalPitch = forwardRef<LiveTacticalPitchHandle, LiveTactica
             halfLengthMinutes={halfLengthMinutes}
             onPickBench={handlePickBench}
             onRemove={sheet.mode === 'substitute' ? handleRemovePlayer : undefined}
+            onClose={closeSheet}
+          />
+        ) : null}
+
+        {benchSubIn ? (
+          <SubInForSheet
+            benchName={benchSubName}
+            replacements={benchSubOptions.replacements}
+            openSpots={benchSubOptions.openSpots}
+            onPick={handleSubInForPick}
+            onMarkOut={
+              onMarkOut
+                ? () => {
+                    setMarkOutPlayerId(benchSubIn.benchPlayerId)
+                    setSheet(null)
+                  }
+                : undefined
+            }
             onClose={closeSheet}
           />
         ) : null}
