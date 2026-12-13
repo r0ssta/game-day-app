@@ -86,6 +86,8 @@ describe('bench entry cue on the live pitch', () => {
       matchPlayer({ id: 'bench', firstName: 'Sam', secondsAtPeriodStart: 0, totalSecondsPlayed: 0 }),
     )
     expect(html).toContain('Sam')
+    expect(html).toContain('Sub in')
+    expect(html).not.toContain('Who are they replacing?')
     expect(html).not.toContain('bg-amber-300')
     expect(html).not.toContain('Due')
   })

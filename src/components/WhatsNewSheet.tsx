@@ -117,10 +117,13 @@ export function WhatsNewSheet({ open, releases, onClose }: WhatsNewSheetProps) {
 
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-5">
           <ChangelogReleaseList releases={preview} />
+        </div>
+
+        <div className="shrink-0 border-t-2 border-border px-5 py-3">
           {hasOlderReleases ? (
             <a
               href={CHANGELOG_PATH}
-              className="mt-5 inline-flex min-h-11 items-center text-sm font-bold text-neon underline-offset-4 hover:underline"
+              className="mb-2 inline-flex min-h-11 items-center text-sm font-bold text-neon underline-offset-4 hover:underline"
               onClick={(event) => {
                 if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
                 event.preventDefault()
@@ -131,9 +134,6 @@ export function WhatsNewSheet({ open, releases, onClose }: WhatsNewSheetProps) {
               See all updates
             </a>
           ) : null}
-        </div>
-
-        <div className="shrink-0 border-t-2 border-border px-5 py-3">
           <button
             type="button"
             onClick={onClose}
