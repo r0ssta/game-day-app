@@ -24,6 +24,21 @@ export const PITCH_BENCH_LAYOUT =
 export const PITCH_BENCH_LAYOUT_FLOW =
   'grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_minmax(260px,320px)] lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_380px]'
 
+/**
+ * Live match on a phone: height-capped pitch over a bench that scrolls in the
+ * leftover space. From `md` up, the same sidebar as the flow layout.
+ */
+export const LIVE_PITCH_BENCH_LAYOUT =
+  'flex min-h-0 flex-1 flex-col gap-2 overflow-hidden md:grid md:flex-none md:grid-cols-[minmax(0,1fr)_minmax(260px,320px)] md:items-stretch md:gap-4 md:overflow-visible lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_380px]'
+
+/** Phone pitch frame: prefer 42dvh, yield height so the bench stays on screen. */
+export const LIVE_PITCH_FRAME =
+  'relative min-h-0 w-full min-w-0 shrink grow-0 basis-[42dvh] overflow-visible md:static md:h-auto md:shrink-0 md:basis-auto'
+
+/** Phone bench: fills leftover height and scrolls. Tablet+ grows with the page. */
+export const LIVE_PITCH_BENCH_SIDEBAR =
+  'flex min-h-[7.5rem] min-w-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-y-contain md:min-h-0 md:flex-none md:gap-4 md:overflow-visible'
+
 /** Bench column: fills height; put overflow-y-auto on the inner player list. */
 export const PITCH_BENCH_SIDEBAR =
   'flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-hidden'

@@ -4,14 +4,20 @@ import { cn } from '@/lib/utils'
 export function SoccerPitchSurface({
   children,
   className,
+  capPhoneHeight = false,
 }: {
   children: ReactNode
   className?: string
+  /** Live match on a phone: fill the capped frame instead of a full 3:4 portrait. */
+  capPhoneHeight?: boolean
 }) {
   return (
     <div
       className={cn(
-        'relative aspect-[3/4] w-full max-w-full touch-pan-y overflow-hidden rounded-xl border-2 border-white/30 bg-gradient-to-b from-emerald-600 to-emerald-700 shadow-inner soccer-pitch-surface md:aspect-[4/5] lg:aspect-[3/4] lg:max-h-[min(72vh,720px)] lg:justify-self-center',
+        'relative max-w-full touch-pan-y overflow-hidden rounded-xl border-2 border-white/30 bg-gradient-to-b from-emerald-600 to-emerald-700 shadow-inner soccer-pitch-surface',
+        capPhoneHeight
+          ? 'h-full w-full max-h-[42dvh] overflow-visible md:aspect-[4/5] md:h-auto md:max-h-none md:overflow-hidden lg:aspect-[3/4] lg:max-h-[min(72vh,720px)] lg:justify-self-center'
+          : 'aspect-[3/4] w-full md:aspect-[4/5] lg:aspect-[3/4] lg:max-h-[min(72vh,720px)] lg:justify-self-center',
         className,
       )}
     >
