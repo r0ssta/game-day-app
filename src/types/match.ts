@@ -53,6 +53,12 @@ export type MatchPlayer = RosterPlayer & {
   isOnField: boolean
   matchPosition: string
   totalSecondsPlayed: number
+  /**
+   * Banked seconds at the kickoff of the current period. This period's minutes
+   * are `totalSecondsPlayed` minus this value, plus any open stint. Unset until
+   * kickoff or a live snapshot rebuilds it from sub events.
+   */
+  secondsAtPeriodStart?: number
   /** Banked outfield seconds. Open stints are added by getRoleSecondsAsOf. */
   fieldSecondsPlayed?: number
   /** Banked goalkeeper seconds. Open stints are added by getRoleSecondsAsOf. */

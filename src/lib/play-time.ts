@@ -1,3 +1,4 @@
+import { isPeriodStartBoundary } from '@/lib/match-event-notes'
 import { isGoalkeeperPosition } from '@/lib/match-shot-save'
 import { normalizeTacticalMatchPosition } from '@/lib/positions'
 import { getFormationById, resolveSlotLabel } from '@/lib/formations'
@@ -169,10 +170,19 @@ export function stampOnFieldAtClock(
   )
 }
 
-/** Start-of-period kickoff — stamp every on-field player at the current clock. */
+/**
+ * Start-of-period kickoff — stamp every on-field player at the current clock
+ * and freeze each player's banked total as the start of this period.
+ */
 export function stampAllOnField(players: MatchPlayer[], remainingSeconds: number): MatchPlayer[] {
   return players.map((player) =>
-    player.isOnField ? { ...player, subbedInAt: remainingSeconds } : player,
+    player.isOnField
+      ? {
+          ...player,
+          subbedInAt: remainingSeconds,
+          secondsAtPeriodStart: player.totalSecondsPlayed,
+        }
+      : { ...player, secondsAtPeriodStart: player.totalSecondsPlayed },
   )
 }
 
@@ -365,6 +375,115 @@ export function needsSubRotationCue(
   if (!player.isOnField || halfLengthSeconds <= 0) return false
   const stint = getCurrentStintSeconds(player, remainingSeconds)
   return stint >= halfLengthSeconds * threshold
+}
+
+/** A benched player should still be able to reach this share of the current period. */
+export const BENCH_MINIMUM_PERIOD_SHARE = 0.5
+
+/**
+ * How early the bench cue turns on, as a share of the period.
+ * Someone with no minutes yet goes amber once a quarter of the period is gone,
+ * which leaves the middle of the period to get on and still reach half.
+ */
+export const BENCH_ENTRY_LEAD_SHARE = 0.25
+
+/** Minutes already played in this period. Prior periods stay behind `secondsAtPeriodStart`. */
+export function getSecondsPlayedThisPeriod(
+  player: MatchPlayer,
+  remainingSeconds: number,
+): number {
+  if (player.secondsAtPeriodStart == null) {
+    return getCurrentStintSeconds(player, remainingSeconds)
+  }
+  const banked = Math.max(0, player.totalSecondsPlayed - player.secondsAtPeriodStart)
+  return banked + getCurrentStintSeconds(player, remainingSeconds)
+}
+
+/**
+ * True when a benched player has to enter soon to still play half of this period.
+ * Stays on after that deadline so they remain marked until they get on or hit the share.
+ */
+export function needsBenchEntryCue(
+  player: MatchPlayer,
+  remainingSeconds: number,
+  halfLengthSeconds: number,
+): boolean {
+  if (!player.attending || player.isOnField || player.isSentOff) return false
+  if (player.secondsAtPeriodStart == null || halfLengthSeconds <= 0) return false
+  const target = halfLengthSeconds * BENCH_MINIMUM_PERIOD_SHARE
+  const played = getSecondsPlayedThisPeriod(player, remainingSeconds)
+  if (played >= target) return false
+  const slack = remainingSeconds - (target - played)
+  return slack <= halfLengthSeconds * BENCH_ENTRY_LEAD_SHARE
+}
+
+export type PeriodPlayEvent = {
+  player_id: string | null
+  event_type: string
+  event_notes?: string | null
+  timestamp: number
+  created_at: string
+}
+
+function splitPlayPeriods<T extends PeriodPlayEvent>(events: T[]): T[][] {
+  const sorted = [...events].sort(
+    (a, b) => a.created_at.localeCompare(b.created_at) || a.timestamp - b.timestamp,
+  )
+  const periods: T[][] = []
+  let bucket: T[] = []
+  let lastTimestamp = 0
+  for (const event of sorted) {
+    if (
+      bucket.length > 0 &&
+      isPeriodStartBoundary({
+        eventType: event.event_type,
+        eventNotes: event.event_notes,
+        timestamp: event.timestamp,
+        previousTimestamp: lastTimestamp,
+      })
+    ) {
+      periods.push(bucket)
+      bucket = []
+    }
+    bucket.push(event)
+    lastTimestamp = event.timestamp
+  }
+  if (bucket.length > 0) periods.push(bucket)
+  return periods
+}
+
+/** Closed sub stints in one period. An open stint is not banked into totalSecondsPlayed. */
+function bankedSecondsInPeriod(events: PeriodPlayEvent[], playerId: string): number {
+  let openStart: number | null = null
+  let banked = 0
+  for (const event of events) {
+    if (event.player_id !== playerId) continue
+    if (event.event_type === 'sub_in') {
+      if (openStart != null) banked += Math.max(0, event.timestamp - openStart)
+      openStart = event.timestamp
+      continue
+    }
+    if (event.event_type === 'sub_out' && openStart != null) {
+      banked += Math.max(0, event.timestamp - openStart)
+      openStart = null
+    }
+  }
+  return banked
+}
+
+/**
+ * Banked seconds at the start of the latest period.
+ * `totalSecondsPlayed` excludes the open stint, so subtract only closed stints
+ * from the current period and the rest is earlier periods.
+ */
+export function secondsAtCurrentPeriodStart(
+  player: Pick<MatchPlayer, 'id' | 'totalSecondsPlayed'>,
+  events: PeriodPlayEvent[],
+): number {
+  const periods = splitPlayPeriods(events)
+  const current = periods[periods.length - 1] ?? []
+  const bankedThisPeriod = bankedSecondsInPeriod(current, player.id)
+  return Math.max(0, player.totalSecondsPlayed - bankedThisPeriod)
 }
 
 export function formatPlayingTimeBadge(totalSeconds: number): string {

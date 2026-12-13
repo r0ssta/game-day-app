@@ -23,6 +23,7 @@ import {
   type FormationRemapResult,
   type FormationSlot,
 } from '@/lib/formations'
+import { useLiveBenchEntryCue } from '@/hooks/useLiveSubCue'
 import { useTeamFormations } from '@/hooks/useTeamFormations'
 import { hasSlotAssignments } from '@/lib/lineup'
 import type { TeamFormat } from '@/lib/team-format'
@@ -136,44 +137,84 @@ function ImpactToggleGroup({
 function BenchPlayerRow({
   player,
   displayName,
+  halfLengthMinutes,
   onTap,
   onSetImpact,
   actionLabel,
 }: {
   player: MatchPlayer
   displayName: string
+  halfLengthMinutes: number
   onTap?: () => void
   onSetImpact?: (impact: Impact) => void
   actionLabel?: string
 }) {
+  const needsEntryCue = useLiveBenchEntryCue(player, halfLengthMinutes * 60)
   const interactive = Boolean(onTap)
+  const rowClass = cn(
+    'flex w-full items-center rounded-xl border-2',
+    'min-h-11 gap-2 px-2.5 py-1 md:min-h-[52px] md:gap-3 md:px-3 md:py-3',
+    needsEntryCue ? 'border-amber-500 bg-amber-300 text-slate-900' : 'border-border bg-card',
+    interactive && 'touch-pan-y text-left active:scale-[0.98]',
+    interactive && !needsEntryCue && 'active:border-athletic',
+  )
+  const dueLabel = 'Needs to come on to reach half of this period'
 
   const body = (
     <>
       <div
         className={cn(
           'flex size-8 shrink-0 items-center justify-center rounded-lg border-2 text-[10px] font-semibold tabular-nums',
-          onSetImpact ? IMPACT_RING[player.impact] : 'border-border',
-          'bg-secondary text-muted-foreground',
+          needsEntryCue ? 'bg-amber-100 text-slate-900' : 'bg-secondary text-muted-foreground',
+          onSetImpact
+            ? IMPACT_RING[player.impact]
+            : needsEntryCue
+              ? 'border-amber-800/30'
+              : 'border-border',
         )}
       >
         {formatJersey(player.number)}
       </div>
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 items-baseline gap-2">
-          <span className="truncate text-sm font-bold text-foreground md:text-base">{displayName}</span>
+          <span
+            className={cn(
+              'truncate text-sm font-bold md:text-base',
+              needsEntryCue ? 'text-slate-900' : 'text-foreground',
+            )}
+          >
+            {displayName}
+          </span>
+          {needsEntryCue ? (
+            <span className="shrink-0 rounded bg-amber-500 px-1.5 py-0.5 text-[10px] font-black uppercase tracking-wide text-slate-900">
+              Due
+            </span>
+          ) : null}
           <LivePlayingTimeLabel
             player={player}
-            className="shrink-0 text-sm text-blue-400 md:text-xl"
+            className={cn(
+              'shrink-0 text-sm md:text-xl',
+              needsEntryCue ? 'text-amber-950' : 'text-blue-400',
+            )}
           />
           {actionLabel === 'Swap in' || actionLabel === 'Insert' ? (
-            <span className="shrink-0 text-[10px] font-bold uppercase tracking-wide text-athletic md:hidden">
+            <span
+              className={cn(
+                'shrink-0 text-[10px] font-bold uppercase tracking-wide md:hidden',
+                needsEntryCue ? 'text-slate-800' : 'text-athletic',
+              )}
+            >
               {actionLabel}
             </span>
           ) : null}
         </div>
         {actionLabel ? (
-          <span className="hidden text-[10px] font-bold uppercase tracking-wide text-athletic md:inline">
+          <span
+            className={cn(
+              'hidden text-[10px] font-bold uppercase tracking-wide md:inline',
+              needsEntryCue ? 'text-slate-800' : 'text-athletic',
+            )}
+          >
             {actionLabel}
           </span>
         ) : null}
@@ -187,7 +228,7 @@ function BenchPlayerRow({
   if (!interactive) {
     return (
       <li>
-        <div className="flex min-h-11 w-full items-center gap-2 rounded-xl border-2 border-border bg-card px-2.5 py-1 md:min-h-[52px] md:gap-3 md:px-3 md:py-3">
+        <div className={rowClass} title={needsEntryCue ? dueLabel : undefined}>
           {body}
         </div>
       </li>
@@ -199,7 +240,9 @@ function BenchPlayerRow({
       <button
         type="button"
         onClick={onTap}
-        className="flex min-h-11 w-full touch-pan-y items-center gap-2 rounded-xl border-2 border-border bg-card px-2.5 py-1 text-left active:scale-[0.98] active:border-athletic md:min-h-[52px] md:gap-3 md:px-3 md:py-3"
+        className={rowClass}
+        title={needsEntryCue ? dueLabel : undefined}
+        aria-label={needsEntryCue ? `${displayName}, ${dueLabel}` : undefined}
       >
         {body}
       </button>
@@ -211,6 +254,7 @@ function SubstituteSheet({
   title,
   benchPlayers,
   sidelineNameMap,
+  halfLengthMinutes,
   onPickBench,
   onRemove,
   onClose,
@@ -218,6 +262,7 @@ function SubstituteSheet({
   title: string
   benchPlayers: MatchPlayer[]
   sidelineNameMap: Map<string, string>
+  halfLengthMinutes: number
   onPickBench: (benchPlayerId: string) => void
   onRemove?: () => void
   onClose: () => void
@@ -279,6 +324,7 @@ function SubstituteSheet({
                     key={player.id}
                     player={player}
                     displayName={getSidelineName(player, sidelineNameMap)}
+                    halfLengthMinutes={halfLengthMinutes}
                     onTap={() => onPickBench(player.id)}
                     actionLabel={onRemove ? 'Swap in' : 'Insert'}
                   />
@@ -820,8 +866,9 @@ export const LiveTacticalPitch = forwardRef<LiveTacticalPitchHandle, LiveTactica
 
         <p className="hidden text-sm text-muted-foreground md:block">
           Tap a player, then tap another slot to move or swap positions. Tap the same player again
-          (or Substitute) to bring someone on. Tap a bench player to mark them out. Amber badges
-          mean a long stint (~75% of the half).
+          (or Substitute) to bring someone on. Tap a bench player to mark them out. Amber on the
+          pitch means a long stint (~75% of the half). Amber on the bench means they need to come
+          on soon to play at least half of it.
         </p>
 
         {selection && selectedPlayer ? (
@@ -925,6 +972,7 @@ export const LiveTacticalPitch = forwardRef<LiveTacticalPitchHandle, LiveTactica
                       key={player.id}
                       player={player}
                       displayName={getSidelineName(player, sidelineNameMap)}
+                      halfLengthMinutes={halfLengthMinutes}
                       onTap={
                         selection
                           ? () => handleBenchTapWhileSelected(player.id)
@@ -1019,6 +1067,7 @@ export const LiveTacticalPitch = forwardRef<LiveTacticalPitchHandle, LiveTactica
                       key={player.id}
                       player={player}
                       displayName={getSidelineName(player, sidelineNameMap)}
+                      halfLengthMinutes={halfLengthMinutes}
                     />
                   ))}
                 </ul>
@@ -1053,6 +1102,7 @@ export const LiveTacticalPitch = forwardRef<LiveTacticalPitchHandle, LiveTactica
             title={sheetTitle}
             benchPlayers={benchPlayers}
             sidelineNameMap={sidelineNameMap}
+            halfLengthMinutes={halfLengthMinutes}
             onPickBench={handlePickBench}
             onRemove={sheet.mode === 'substitute' ? handleRemovePlayer : undefined}
             onClose={closeSheet}

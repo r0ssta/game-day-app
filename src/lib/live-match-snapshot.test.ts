@@ -345,6 +345,38 @@ describe('mergeRemoteLivePlayers', () => {
     expect(merged.map((row) => row.id)).toEqual(['p1', 'guest'])
     expect(merged[1]?.totalSecondsPlayed).toBe(120)
   })
+
+  it('keeps a local period baseline and fills one the snapshot already knows', () => {
+    const local = [
+      player({
+        id: 'p1',
+        isOnField: false,
+        subbedInAt: null,
+        totalSecondsPlayed: 2100,
+        secondsAtPeriodStart: 1800,
+      }),
+      player({ id: 'p2', isOnField: false, subbedInAt: null, totalSecondsPlayed: 900 }),
+    ]
+    const remote = [
+      player({
+        id: 'p1',
+        isOnField: false,
+        subbedInAt: null,
+        totalSecondsPlayed: 2100,
+        secondsAtPeriodStart: 0,
+      }),
+      player({
+        id: 'p2',
+        isOnField: false,
+        subbedInAt: null,
+        totalSecondsPlayed: 900,
+        secondsAtPeriodStart: 900,
+      }),
+    ]
+    const merged = mergeRemoteLivePlayers(local, remote, { periodStartRemaining: half })
+    expect(merged[0]?.secondsAtPeriodStart).toBe(1800)
+    expect(merged[1]?.secondsAtPeriodStart).toBe(900)
+  })
 })
 
 describe('shouldAdoptRemoteClock', () => {

@@ -13,6 +13,9 @@ import {
   getLiveSecondsPlayed,
   getRoleSecondsAsOf,
   getSecondsPlayedAsOf,
+  getSecondsPlayedThisPeriod,
+  needsBenchEntryCue,
+  secondsAtCurrentPeriodStart,
   shiftOpenStintAnchors,
   stampAllOnField,
 } from './play-time'
@@ -281,5 +284,115 @@ describe('play-time', () => {
     expect(stillOn?.subbedInAt).toBe(35 * 60)
     expect(shifted.find((row) => row.id === BENCH)).toBe(alreadyOff)
     expect(shiftOpenStintAnchors([onField], 0)).toEqual([onField])
+  })
+
+  it('freezes banked minutes as the start of the period at kickoff', () => {
+    const kickedOff = stampAllOnField(
+      [
+        player({ id: FIELD, isOnField: true, totalSecondsPlayed: 1800 }),
+        player({ id: BENCH, isOnField: false, totalSecondsPlayed: 600 }),
+      ],
+      1800,
+    )
+    expect(kickedOff.find((row) => row.id === FIELD)?.secondsAtPeriodStart).toBe(1800)
+    expect(kickedOff.find((row) => row.id === BENCH)?.secondsAtPeriodStart).toBe(600)
+  })
+})
+
+describe('bench entry cue', () => {
+  const half = 30 * 60
+
+  function benched(partial: Partial<MatchPlayer> = {}) {
+    return player({
+      id: BENCH,
+      isOnField: false,
+      subbedInAt: null,
+      secondsAtPeriodStart: 0,
+      totalSecondsPlayed: 0,
+      ...partial,
+    })
+  }
+
+  it('stays quiet at kickoff and after the player already has half the period', () => {
+    expect(needsBenchEntryCue(benched(), half, half)).toBe(false)
+    expect(
+      needsBenchEntryCue(benched({ totalSecondsPlayed: 15 * 60 }), 10 * 60, half),
+    ).toBe(false)
+    expect(needsBenchEntryCue(benched({ isOnField: true, subbedInAt: half }), 10 * 60, half)).toBe(
+      false,
+    )
+    expect(needsBenchEntryCue(benched({ isSentOff: true }), 10 * 60, half)).toBe(false)
+    expect(needsBenchEntryCue(benched({ secondsAtPeriodStart: undefined }), 10 * 60, half)).toBe(
+      false,
+    )
+  })
+
+  it('turns on once they must enter soon to still reach half the period', () => {
+    // 30-minute period, no minutes yet: warn once 7.5 minutes have elapsed.
+    expect(needsBenchEntryCue(benched(), 22.5 * 60, half)).toBe(true)
+    expect(needsBenchEntryCue(benched(), 22.5 * 60 + 1, half)).toBe(false)
+
+    // Already played 5 minutes. They can wait until 10:00 remains, and the cue leads that.
+    const rested = benched({ totalSecondsPlayed: 5 * 60 })
+    expect(getSecondsPlayedThisPeriod(rested, 20 * 60)).toBe(5 * 60)
+    expect(needsBenchEntryCue(rested, 20 * 60, half)).toBe(false)
+    expect(needsBenchEntryCue(rested, 12 * 60, half)).toBe(true)
+    // Past the deadline they still need to come on.
+    expect(needsBenchEntryCue(rested, 4 * 60, half)).toBe(true)
+  })
+
+  it('ignores minutes from the previous period', () => {
+    const rested = benched({
+      totalSecondsPlayed: 20 * 60,
+      secondsAtPeriodStart: 20 * 60,
+    })
+    expect(getSecondsPlayedThisPeriod(rested, 12 * 60)).toBe(0)
+    expect(needsBenchEntryCue(rested, 12 * 60, half)).toBe(true)
+    expect(needsBenchEntryCue(rested, half, half)).toBe(false)
+  })
+
+  it('rebuilds the period baseline from this period’s closed stints', () => {
+    const events = [
+      {
+        player_id: FIELD,
+        event_type: 'sub_in',
+        event_notes: 'starting_lineup|ST',
+        timestamp: 0,
+        created_at: '2026-12-13T15:00:00.000Z',
+      },
+      {
+        player_id: FIELD,
+        event_type: 'sub_out',
+        event_notes: 'period_end',
+        timestamp: 1800,
+        created_at: '2026-12-13T15:30:00.000Z',
+      },
+      {
+        player_id: BENCH,
+        event_type: 'sub_in',
+        event_notes: 'starting_lineup|CM',
+        timestamp: 0,
+        created_at: '2026-12-13T15:45:00.000Z',
+      },
+      {
+        player_id: BENCH,
+        event_type: 'sub_out',
+        event_notes: null,
+        timestamp: 400,
+        created_at: '2026-12-13T15:52:00.000Z',
+      },
+    ]
+    expect(
+      secondsAtCurrentPeriodStart(
+        { id: FIELD, totalSecondsPlayed: 1800 },
+        events,
+      ),
+    ).toBe(1800)
+    expect(
+      secondsAtCurrentPeriodStart(
+        { id: BENCH, totalSecondsPlayed: 2200 },
+        events,
+      ),
+    ).toBe(1800)
   })
 })

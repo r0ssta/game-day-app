@@ -1,5 +1,5 @@
 import { applyCardsFromEvents } from '@/lib/match-cards'
-import { allocateSecondsByRole } from '@/lib/play-time'
+import { allocateSecondsByRole, secondsAtCurrentPeriodStart } from '@/lib/play-time'
 import { resolveLiveMatchClock } from '@/lib/match-clock'
 import { resolveCurrentPeriod, resolveTotalPeriods } from '@/lib/match-periods'
 import { aggregateTeamShotSaveTotals, type TeamShotSaveTotals } from '@/lib/match-shot-save'
@@ -195,6 +195,7 @@ function applyRemoteLivePlayer(
     yellowCardCount: remote.yellowCardCount,
     isSentOff: remote.isSentOff,
     plusMinus: remote.plusMinus,
+    secondsAtPeriodStart: local.secondsAtPeriodStart ?? remote.secondsAtPeriodStart,
   }
   const anchored = anchorOpenStint(draft, keepLocalAnchor ? undefined : periodStartRemaining)
   return livePlayStateEqual(local, anchored) ? local : anchored
@@ -262,7 +263,8 @@ function livePlayStateEqual(left: MatchPlayer, right: MatchPlayer): boolean {
     (left.absenceReason ?? null) === (right.absenceReason ?? null) &&
     left.yellowCardCount === right.yellowCardCount &&
     left.isSentOff === right.isSentOff &&
-    left.plusMinus === right.plusMinus
+    left.plusMinus === right.plusMinus &&
+    (left.secondsAtPeriodStart ?? null) === (right.secondsAtPeriodStart ?? null)
   )
 }
 
@@ -493,7 +495,10 @@ export async function fetchLiveMatchSnapshot(
   }
 
   const matchPlayers = rebuildMatchPlayers(nextRoster, stats)
-  const players = applyCardsFromEvents(matchPlayers, events)
+  const players = applyCardsFromEvents(matchPlayers, events).map((player) => ({
+    ...player,
+    secondsAtPeriodStart: secondsAtCurrentPeriodStart(player, events),
+  }))
   const endedOnFieldIds = latestPeriodEndOnFieldIds(events)
 
   return {
