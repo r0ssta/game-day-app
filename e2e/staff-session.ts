@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
-import { pickE2eSeasonRoster, type E2eRosterGroup } from './pick-e2e-roster'
+import { playersForActiveSeason, type E2eRosterGroup } from './pick-e2e-roster'
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..')
 
@@ -124,7 +124,7 @@ export type E2eTestMatch = {
 
 async function resolveE2eTeam(
   supabase: SupabaseClient,
-): Promise<{ id: string; name: string; slug: string } | { skip: string }> {
+): Promise<{ id: string; name: string; slug: string; clubId: string } | { skip: string }> {
   const teamId = process.env.E2E_TEAM_ID?.trim()
   const teamSlug = process.env.E2E_TEAM_SLUG?.trim()
   if (!teamId && !teamSlug) {
@@ -133,7 +133,7 @@ async function resolveE2eTeam(
     }
   }
 
-  let query = supabase.from('teams').select('id, name, slug').eq('active_status', true)
+  let query = supabase.from('teams').select('id, name, slug, club_id').eq('active_status', true)
   query = teamId ? query.eq('id', teamId) : query.eq('slug', teamSlug)
   const { data, error } = await query.maybeSingle()
   if (error) return { skip: `Could not load e2e team: ${error.message}` }
@@ -144,10 +144,13 @@ async function resolveE2eTeam(
         : `No active team for E2E_TEAM_SLUG=${teamSlug}`,
     }
   }
+  const clubId = typeof data.club_id === 'string' ? data.club_id : ''
+  if (!clubId) return { skip: 'E2E team has no club' }
   return {
     id: data.id as string,
     name: String(data.name || 'E2E Team'),
     slug: String(data.slug || teamSlug || ''),
+    clubId,
   }
 }
 
@@ -162,14 +165,35 @@ function seasonStatus(value: unknown): string | null {
   return typeof status === 'string' ? status : null
 }
 
+async function resolveActiveSeasonId(
+  supabase: SupabaseClient,
+  clubId: string,
+): Promise<{ id: string } | { skip: string }> {
+  const { data, error } = await supabase
+    .from('seasons')
+    .select('id')
+    .eq('club_id', clubId)
+    .eq('status', 'active')
+    .order('created_at', { ascending: false })
+    .limit(1)
+  if (error) return { skip: `Could not load the active season: ${error.message}` }
+  const id = data?.[0]?.id
+  if (typeof id !== 'string' || !id) return { skip: 'No active season for the E2E club' }
+  return { id }
+}
+
 /**
- * The staff account can see more than one active season. Use a season this
- * team is actually rostered on, instead of whichever active row comes back first.
+ * The match has to sit on the club's active season. Players can be borrowed
+ * from an older roster when that season does not list this team yet.
  */
 async function resolveE2eLineup(
   supabase: SupabaseClient,
   teamId: string,
+  clubId: string,
 ): Promise<{ seasonId: string; players: E2eTestPlayer[] } | { skip: string }> {
+  const season = await resolveActiveSeasonId(supabase, clubId)
+  if ('skip' in season) return season
+
   const { data, error } = await supabase
     .from('season_rosters')
     .select('season_id, player_id, primary_jersey_number, seasons(status)')
@@ -194,14 +218,13 @@ async function resolveE2eLineup(
     groups.set(seasonId, group)
   }
 
-  const picked = pickE2eSeasonRoster([...groups.values()], process.env.E2E_SEASON_ID?.trim() || null)
-  if (!picked) {
-    const found = [...groups.values()].reduce((sum, group) => sum + group.players.length, 0)
+  const players = playersForActiveSeason([...groups.values()], season.id)
+  if (players.length < 2) {
     return {
-      skip: `E2E team needs at least 2 players on one season roster (found ${found})`,
+      skip: `E2E team needs at least 2 players on a season roster (found ${players.length})`,
     }
   }
-  return { seasonId: picked.seasonId, players: picked.players.slice(0, 5) }
+  return { seasonId: season.id, players }
 }
 
 export async function createE2eTestMatch(
@@ -209,7 +232,7 @@ export async function createE2eTestMatch(
 ): Promise<E2eTestMatch | { skip: string }> {
   const team = await resolveE2eTeam(supabase)
   if ('skip' in team) return team
-  const lineup = await resolveE2eLineup(supabase, team.id)
+  const lineup = await resolveE2eLineup(supabase, team.id, team.clubId)
   if ('skip' in lineup) return lineup
   const { seasonId, players } = lineup
 

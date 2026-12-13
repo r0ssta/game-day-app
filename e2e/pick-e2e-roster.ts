@@ -6,21 +6,30 @@ export type E2eRosterGroup = {
   players: E2eRosterPlayer[]
 }
 
-/** Prefer the requested season, then an active season, then any season with two players. */
-export function pickE2eSeasonRoster(
+/**
+ * Match rows have to use the club's active season. Players can come from an
+ * older roster when that season does not list them yet.
+ */
+export function playersForActiveSeason(
   groups: E2eRosterGroup[],
-  requestedSeasonId: string | null,
-): E2eRosterGroup | null {
-  const usable = groups.filter((group) => group.players.length >= 2)
-  if (requestedSeasonId) {
-    const requested = usable.find((group) => group.seasonId === requestedSeasonId)
-    if (requested) return requested
+  activeSeasonId: string,
+): E2eRosterPlayer[] {
+  const onActive = groups.find((group) => group.seasonId === activeSeasonId)?.players ?? []
+  if (onActive.length >= 2) return onActive.slice(0, 5)
+
+  const ordered = [
+    ...groups.filter((group) => group.seasonId === activeSeasonId),
+    ...groups.filter((group) => group.seasonId !== activeSeasonId),
+  ]
+  const seen = new Set<string>()
+  const players: E2eRosterPlayer[] = []
+  for (const group of ordered) {
+    for (const player of group.players) {
+      if (seen.has(player.id)) continue
+      seen.add(player.id)
+      players.push(player)
+      if (players.length >= 5) return players
+    }
   }
-  const ranked = [...usable].sort((a, b) => {
-    const rank = (status: string | null) => (status === 'active' ? 0 : 1)
-    const byStatus = rank(a.status) - rank(b.status)
-    if (byStatus !== 0) return byStatus
-    return b.players.length - a.players.length
-  })
-  return ranked[0] ?? null
+  return players
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { pickE2eSeasonRoster, type E2eRosterGroup } from '../../e2e/pick-e2e-roster'
+import { playersForActiveSeason, type E2eRosterGroup } from '../../e2e/pick-e2e-roster'
 
 const player = (id: string): E2eRosterGroup['players'][number] => ({ id, label: id })
 
@@ -14,30 +14,29 @@ const indoor: E2eRosterGroup = {
   players: [player('d'), player('e')],
 }
 const thin: E2eRosterGroup = {
-  seasonId: 'thin',
+  seasonId: 'indoor',
   status: 'active',
   players: [player('only')],
 }
 
-describe('pickE2eSeasonRoster', () => {
-  it('uses the requested season when that roster has two players', () => {
-    expect(pickE2eSeasonRoster([indoor, archived], 'fall')?.seasonId).toBe('fall')
+describe('playersForActiveSeason', () => {
+  it('uses the active season roster when it already has two players', () => {
+    expect(playersForActiveSeason([archived, indoor], 'indoor').map((entry) => entry.id)).toEqual([
+      'd',
+      'e',
+    ])
   })
 
-  it('skips a requested season that does not have two players', () => {
-    expect(pickE2eSeasonRoster([thin, archived], 'thin')?.seasonId).toBe('fall')
+  it('borrows players from an older roster when the active season is short', () => {
+    expect(playersForActiveSeason([thin, archived], 'indoor').map((entry) => entry.id)).toEqual([
+      'only',
+      'a',
+      'b',
+      'c',
+    ])
   })
 
-  it('prefers an active season over a larger archived roster', () => {
-    expect(pickE2eSeasonRoster([archived, indoor], null)?.seasonId).toBe('indoor')
-  })
-
-  it('uses an archived roster when no active season has two players', () => {
-    expect(pickE2eSeasonRoster([thin, archived], null)?.seasonId).toBe('fall')
-  })
-
-  it('returns null when every season has fewer than two players', () => {
-    expect(pickE2eSeasonRoster([thin], null)).toBeNull()
-    expect(pickE2eSeasonRoster([], 'fall')).toBeNull()
+  it('returns an empty list when the team has no roster', () => {
+    expect(playersForActiveSeason([], 'indoor')).toEqual([])
   })
 })
