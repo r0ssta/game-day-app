@@ -9,6 +9,7 @@ import {
 } from 'react'
 import { Users, X } from 'lucide-react'
 import { FormationPitch } from '@/components/FormationPitch'
+import { TacticBoardEntry } from '@/components/TacticBoardEntry'
 import { LivePlayingTimeLabel } from '@/components/LivePlayingTimeLabel'
 import { MarkPlayerOutSheet } from '@/components/MarkPlayerOutSheet'
 import { absenceReasonLabel } from '@/lib/match-availability'
@@ -32,7 +33,11 @@ import {
   getSidelineName,
 } from '@/lib/player-names'
 import { cn } from '@/lib/utils'
-import { PITCH_BENCH_LAYOUT_FLOW, PITCH_BENCH_SIDEBAR_FLOW } from '@/lib/layout'
+import {
+  LIVE_PITCH_BENCH_LAYOUT,
+  LIVE_PITCH_BENCH_SIDEBAR,
+  LIVE_PITCH_FRAME,
+} from '@/lib/layout'
 import type { AbsenceReason, Impact, MatchPlayer } from '@/types/match'
 
 function formatJersey(number: number | null) {
@@ -75,6 +80,7 @@ type LiveTacticalPitchProps = {
   lineupDraftIsSourceOfTruth?: boolean
   teamFormat?: TeamFormat
   teamId?: string | null
+  matchId?: string | null
 }
 
 export type LiveTacticalPitchHandle = {
@@ -146,7 +152,8 @@ function BenchPlayerRow({
   const needsEntryCue = useLiveBenchEntryCue(player, halfLengthMinutes * 60)
   const interactive = Boolean(onTap)
   const rowClass = cn(
-    'flex min-h-[52px] w-full items-center gap-3 rounded-xl border-2 px-3 py-3',
+    'flex w-full items-center rounded-xl border-2',
+    'min-h-11 gap-2 px-2.5 py-1 md:min-h-[52px] md:gap-3 md:px-3 md:py-3',
     needsEntryCue ? 'border-amber-500 bg-amber-300 text-slate-900' : 'border-border bg-card',
     interactive && 'touch-pan-y text-left active:scale-[0.98]',
     interactive && !needsEntryCue && 'active:border-athletic',
@@ -169,29 +176,42 @@ function BenchPlayerRow({
         {formatJersey(player.number)}
       </div>
       <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+        <div className="flex min-w-0 items-baseline gap-2">
           <span
             className={cn(
-              'truncate text-base font-bold',
+              'truncate text-sm font-bold md:text-base',
               needsEntryCue ? 'text-slate-900' : 'text-foreground',
             )}
           >
             {displayName}
           </span>
           {needsEntryCue ? (
-            <span className="rounded bg-amber-500 px-1.5 py-0.5 text-[10px] font-black uppercase tracking-wide text-slate-900">
+            <span className="shrink-0 rounded bg-amber-500 px-1.5 py-0.5 text-[10px] font-black uppercase tracking-wide text-slate-900">
               Due
             </span>
           ) : null}
           <LivePlayingTimeLabel
             player={player}
-            className={cn('text-xl', needsEntryCue ? 'text-amber-950' : 'text-blue-400')}
+            className={cn(
+              'shrink-0 text-sm md:text-xl',
+              needsEntryCue ? 'text-amber-950' : 'text-blue-400',
+            )}
           />
+          {actionLabel === 'Swap in' || actionLabel === 'Insert' ? (
+            <span
+              className={cn(
+                'shrink-0 text-[10px] font-bold uppercase tracking-wide md:hidden',
+                needsEntryCue ? 'text-slate-800' : 'text-athletic',
+              )}
+            >
+              {actionLabel}
+            </span>
+          ) : null}
         </div>
         {actionLabel ? (
           <span
             className={cn(
-              'text-[10px] font-bold uppercase tracking-wide',
+              'hidden text-[10px] font-bold uppercase tracking-wide md:inline',
               needsEntryCue ? 'text-slate-800' : 'text-athletic',
             )}
           >
@@ -339,6 +359,7 @@ export const LiveTacticalPitch = forwardRef<LiveTacticalPitchHandle, LiveTactica
       lineupDraftIsSourceOfTruth = false,
       teamFormat,
       teamId,
+      matchId = null,
     },
     ref,
   ) {
@@ -786,44 +807,64 @@ export const LiveTacticalPitch = forwardRef<LiveTacticalPitchHandle, LiveTactica
     const selectedPlayer = selection ? playerById.get(selection.playerId) : null
 
     return (
-      <div className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="flex items-center gap-2 font-display text-xl font-bold uppercase tracking-wide text-neon">
-            <Users className="size-5" />
-            Live Formation
+      <div className="flex min-h-0 flex-1 flex-col gap-2 md:block md:flex-none md:space-y-4">
+        <TacticBoardEntry
+          teamId={teamId ?? null}
+          matchId={matchId}
+          phase="live"
+          format={formatForList}
+          className="hidden md:flex"
+        />
+
+        <div className="grid shrink-0 grid-cols-[minmax(0,1fr)_auto_minmax(4.5rem,1.4fr)_auto] items-center gap-2 md:grid-cols-[minmax(0,1fr)_auto]">
+          <h2 className="flex min-w-0 items-center gap-1 font-display text-xs font-bold uppercase tracking-wide text-neon md:gap-2 md:text-xl">
+            <Users className="size-4 shrink-0 md:size-5" />
+            <span className="truncate">Live Formation</span>
           </h2>
-          <span className="rounded bg-neon/20 px-2 py-0.5 text-xs font-bold text-neon">
-            {onFieldPlayers.length}/{maxFieldPlayers} on field
+          <span className="shrink-0 rounded bg-neon/20 px-2 py-0.5 text-xs font-bold text-neon">
+            <span className="md:hidden">
+              {onFieldPlayers.length}/{maxFieldPlayers}
+            </span>
+            <span className="hidden md:inline">
+              {onFieldPlayers.length}/{maxFieldPlayers} on field
+            </span>
           </span>
+          <select
+            value={formation.id}
+            onChange={(e) => handleFormationChange(e.target.value)}
+            aria-label="Formation"
+            className="col-start-3 row-start-1 min-h-11 w-full min-w-0 touch-manipulation rounded-lg border border-border bg-card px-2 py-2 text-sm font-bold text-foreground focus:border-neon focus:outline-none focus:ring-2 focus:ring-neon/30 md:col-span-2 md:col-start-1 md:row-start-2 md:mt-2 md:px-3 md:py-3"
+          >
+            <optgroup label="Standard">
+              {availableFormations
+                .filter((formationOption) => !customFormations.some((entry) => entry.id === formationOption.id))
+                .map((f) => (
+                  <option key={f.id} value={f.id}>
+                    {f.label}
+                  </option>
+                ))}
+            </optgroup>
+            {customFormations.length > 0 ? (
+              <optgroup label="Saved">
+                {customFormations.map((f) => (
+                  <option key={f.id} value={f.id}>
+                    {f.label}
+                  </option>
+                ))}
+              </optgroup>
+            ) : null}
+          </select>
+          <TacticBoardEntry
+            teamId={teamId ?? null}
+            matchId={matchId}
+            phase="live"
+            format={formatForList}
+            compact
+            className="col-start-4 row-start-1 md:hidden"
+          />
         </div>
 
-        <select
-          value={formation.id}
-          onChange={(e) => handleFormationChange(e.target.value)}
-          aria-label="Formation"
-          className="min-h-11 w-full touch-manipulation rounded-lg border border-border bg-card px-3 py-3 text-sm font-bold text-foreground focus:border-neon focus:outline-none focus:ring-2 focus:ring-neon/30"
-        >
-          <optgroup label="Standard">
-            {availableFormations
-              .filter((formationOption) => !customFormations.some((entry) => entry.id === formationOption.id))
-              .map((f) => (
-                <option key={f.id} value={f.id}>
-                  {f.label}
-                </option>
-              ))}
-          </optgroup>
-          {customFormations.length > 0 ? (
-            <optgroup label="Saved">
-              {customFormations.map((f) => (
-                <option key={f.id} value={f.id}>
-                  {f.label}
-                </option>
-              ))}
-            </optgroup>
-          ) : null}
-        </select>
-
-        <p className="text-sm text-muted-foreground">
+        <p className="hidden text-sm text-muted-foreground md:block">
           Tap a player, then tap another slot to move or swap positions. Tap the same player again
           (or Substitute) to bring someone on. Tap a bench player to mark them out. Amber on the
           pitch means a long stint (~75% of the half). Amber on the bench means they need to come
@@ -831,7 +872,7 @@ export const LiveTacticalPitch = forwardRef<LiveTacticalPitchHandle, LiveTactica
         </p>
 
         {selection && selectedPlayer ? (
-          <div className="flex flex-wrap items-center gap-2 rounded-xl border border-neon/40 bg-neon/10 px-3 py-2">
+          <div className="hidden shrink-0 flex-wrap items-center gap-2 rounded-xl border border-neon/40 bg-neon/10 px-3 py-2 md:flex">
             <p className="min-w-0 flex-1 text-xs font-semibold text-foreground">
               Selected{' '}
               <span className="font-bold">
@@ -882,10 +923,37 @@ export const LiveTacticalPitch = forwardRef<LiveTacticalPitchHandle, LiveTactica
                 }
               : undefined
           }
-          className={PITCH_BENCH_LAYOUT_FLOW}
+          capPhonePitch
+          pitchFrameClassName={LIVE_PITCH_FRAME}
+          className={LIVE_PITCH_BENCH_LAYOUT}
         >
-          <div className={PITCH_BENCH_SIDEBAR_FLOW}>
-            <div className="rounded-xl border-2 border-dashed border-border bg-secondary/20 p-3">
+          {selection && selectedPlayer ? (
+            <div className="z-20 -mt-14 mb-1 flex shrink-0 items-center gap-2 rounded-xl border border-neon/40 bg-background/95 px-2.5 py-1.5 shadow-lg md:hidden">
+              <p className="min-w-0 flex-1 truncate text-xs font-semibold text-foreground">
+                <span className="font-bold">
+                  {formatPlayerLabel(selectedPlayer, sidelineNameMap)}
+                </span>
+                {' '}
+                — tap a bench player to swap in.
+              </p>
+              <button
+                type="button"
+                onClick={openSubstituteForSelection}
+                className="min-h-11 shrink-0 touch-manipulation rounded-lg bg-neon px-2.5 py-2 text-[11px] font-black uppercase tracking-wide text-neon-foreground active:scale-[0.98]"
+              >
+                Sub
+              </button>
+              <button
+                type="button"
+                onClick={() => setSelection(null)}
+                className="min-h-11 shrink-0 touch-manipulation rounded-lg border border-border bg-card px-2.5 py-2 text-[11px] font-bold uppercase tracking-wide text-muted-foreground active:scale-[0.98]"
+              >
+                Cancel
+              </button>
+            </div>
+          ) : null}
+          <div className={LIVE_PITCH_BENCH_SIDEBAR}>
+            <div className="rounded-xl border-2 border-dashed border-border bg-secondary/20 p-2 md:p-3">
               <div className="mb-2 flex items-center justify-between">
                 <h3 className="text-sm font-bold uppercase tracking-wide text-muted-foreground">
                   Bench
@@ -898,7 +966,7 @@ export const LiveTacticalPitch = forwardRef<LiveTacticalPitchHandle, LiveTactica
               {benchPlayers.length === 0 ? (
                 <p className="py-3 text-center text-sm text-muted-foreground">No bench players</p>
               ) : (
-                <ul className="space-y-2">
+                <ul className="space-y-1.5 md:space-y-2">
                   {benchPlayers.map((player) => (
                     <BenchPlayerRow
                       key={player.id}
@@ -938,22 +1006,27 @@ export const LiveTacticalPitch = forwardRef<LiveTacticalPitchHandle, LiveTactica
                     const displayName = getSidelineName(player, sidelineNameMap)
                     return (
                       <li key={player.id}>
-                        <div className="flex min-h-[52px] w-full items-center gap-3 rounded-xl border-2 border-dashed border-border bg-card/70 px-3 py-3">
+                        <div className="flex min-h-11 w-full items-center gap-2 rounded-xl border-2 border-dashed border-border bg-card/70 px-2.5 py-1 md:min-h-[52px] md:gap-3 md:px-3 md:py-3">
                           <div className="flex size-8 shrink-0 items-center justify-center rounded-lg border-2 border-border bg-secondary text-[10px] font-semibold tabular-nums text-muted-foreground">
                             {formatJersey(player.number)}
                           </div>
                           <div className="min-w-0 flex-1">
-                            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                              <span className="truncate text-base font-bold text-foreground">
+                            <div className="flex min-w-0 items-baseline gap-2">
+                              <span className="truncate text-sm font-bold text-foreground md:text-base">
                                 {displayName}
                               </span>
                               <LivePlayingTimeLabel
                                 player={player}
-                                className="text-xl text-muted-foreground"
+                                className="shrink-0 text-sm text-muted-foreground md:text-xl"
                               />
+                              {reason ? (
+                                <span className="shrink-0 text-[10px] font-bold uppercase tracking-wide text-danger md:hidden">
+                                  {reason}
+                                </span>
+                              ) : null}
                             </div>
                             {reason ? (
-                              <span className="text-[10px] font-bold uppercase tracking-wide text-danger">
+                              <span className="hidden text-[10px] font-bold uppercase tracking-wide text-danger md:inline">
                                 {reason}
                               </span>
                             ) : null}
