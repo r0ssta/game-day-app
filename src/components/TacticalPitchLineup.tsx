@@ -1,6 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react'
 import { Pencil, Users } from 'lucide-react'
+import { HalftimeLineupAssist, type HalftimeAssistChip } from '@/components/HalftimeLineupAssist'
 import { PlayingTimeBar } from '@/components/PlayingTimeBar'
+import {
+  compareHalftimeFairness,
+  halftimeSuggestionPlayer,
+  placeSuggestedLineup,
+  suggestNextPeriodLineup,
+  type HalftimeSuggestionPlayer,
+} from '@/lib/halftime-suggestions'
+import { formatPlayingTimeBarLabel } from '@/lib/playing-time-bar'
 import {
   FormationDraggableHandle,
   FormationPitch,
@@ -95,6 +104,13 @@ type TacticalPitchLineupProps = {
   /** When set, coaches can name and save the current shape for this team. */
   teamId?: string | null
   /**
+   * Intermission tools: clear the pitch, and suggest the next XI from minutes
+   * played and who did not start.
+   */
+  halftimeAssist?: {
+    keepGoalkeeper: boolean
+  }
+  /**
    * When false, bench/absent lists grow naturally so a parent page can be the only scroller.
    * Default true keeps inner list scroll for filled-height shells.
    */
@@ -148,6 +164,7 @@ function PoolPlayerChip({
   showAttendingToggle,
   enableDrag,
   markOutLabel,
+  recommendNext = false,
 }: {
   player: PitchLineupPlayer
   selected: boolean
@@ -157,6 +174,7 @@ function PoolPlayerChip({
   showAttendingToggle: boolean
   enableDrag: boolean
   markOutLabel?: string
+  recommendNext?: boolean
 }) {
   return (
     <div
@@ -177,6 +195,11 @@ function PoolPlayerChip({
           <span className="flex flex-wrap items-center gap-1">
             <span className="min-w-0 truncate text-sm font-bold text-foreground">{player.name}</span>
             {player.isGuest && <GuestBadge />}
+            {recommendNext ? (
+              <span className="shrink-0 rounded bg-neon px-1 py-0.5 text-[9px] font-black uppercase tracking-wide text-neon-foreground">
+                Next
+              </span>
+            ) : null}
             {player.didNotStartFirstHalf ? (
               <span
                 title="Didn't start 1st half"
@@ -266,6 +289,7 @@ export function TacticalPitchLineup({
   teamFormat,
   teamId,
   constrainLists = true,
+  halftimeAssist,
 }: TacticalPitchLineupProps) {
   const {
     formations: savedFormations,
@@ -327,10 +351,54 @@ export function TacticalPitchLineup({
 
   const starterCount = assignedPlayerIds.size
 
-  const poolPlayers = useMemo(
-    () => players.filter((p) => (attending[p.id] ?? true) && !assignedPlayerIds.has(p.id)),
-    [players, attending, assignedPlayerIds],
+  const suggestionPlayers = useMemo(
+    () =>
+      players.map((player) =>
+        halftimeSuggestionPlayer({
+          id: player.id,
+          name: player.name,
+          attending: attending[player.id] ?? true,
+          sentOff: player.lockAttendance,
+          didNotStart: player.didNotStartFirstHalf,
+          fieldSeconds: player.fieldSeconds,
+          gkSeconds: player.gkSeconds,
+          matchPosition: player.matchPosition ?? player.meta,
+          primaryPosition: player.primaryPosition,
+          secondaryPosition: player.secondaryPosition,
+        }),
+      ),
+    [attending, players],
   )
+
+  const suggestion = useMemo(() => {
+    if (!halftimeAssist) return null
+    return suggestNextPeriodLineup({
+      players: suggestionPlayers,
+      onFieldIds: assignedPlayerIds,
+      maxFieldPlayers,
+      keepGoalkeeper: halftimeAssist.keepGoalkeeper,
+    })
+  }, [assignedPlayerIds, halftimeAssist, maxFieldPlayers, suggestionPlayers])
+
+  const bringOnIds = useMemo(
+    () => new Set(suggestion?.bringOn.map((player) => player.id) ?? []),
+    [suggestion],
+  )
+
+  const poolPlayers = useMemo(() => {
+    const pool = players.filter((p) => (attending[p.id] ?? true) && !assignedPlayerIds.has(p.id))
+    if (!halftimeAssist) return pool
+    const rank = new Map(suggestionPlayers.map((player) => [player.id, player]))
+    return [...pool].sort((a, b) => {
+      if (Boolean(a.lockAttendance) !== Boolean(b.lockAttendance)) {
+        return a.lockAttendance ? 1 : -1
+      }
+      const left = rank.get(a.id)
+      const right = rank.get(b.id)
+      if (!left || !right) return 0
+      return compareHalftimeFairness(left, right)
+    })
+  }, [assignedPlayerIds, attending, halftimeAssist, players, suggestionPlayers])
 
   const absentPlayers = useMemo(
     () => players.filter((p) => attending[p.id] === false),
@@ -639,6 +707,90 @@ export function TacticalPitchLineup({
     onSetAttending?.(playerId, false)
   }
 
+  const clearField = useCallback(() => {
+    if (assignedPlayerIds.size === 0) return
+    for (const playerId of assignedPlayerIds) onRemoveStarter(playerId)
+    const empty = Object.fromEntries(formation.slots.map((slot) => [slot.id, null]))
+    setSlotAssignments(empty)
+    publishAssignments(empty)
+    setSelectedPlayerId(null)
+    setSelectedSlotId(null)
+  }, [assignedPlayerIds, formation.slots, onRemoveStarter, publishAssignments])
+
+  const applySuggestion = useCallback(() => {
+    if (!suggestion || suggestion.playerIds.length === 0) return
+    const chosen = new Set(suggestion.playerIds)
+    const byId = new Map(players.map((player) => [player.id, player]))
+    const ordered = suggestion.playerIds
+      .map((id) => byId.get(id))
+      .filter((player): player is PitchLineupPlayer => player != null)
+    const positioned = ordered.map((player) => ({
+      id: player.id,
+      matchPosition:
+        player.id === suggestion.goalkeeperId
+          ? 'GK'
+          : (player.matchPosition ?? player.primaryPosition ?? player.meta),
+      position: player.primaryPosition ?? player.matchPosition ?? player.meta,
+    }))
+    const next = placeSuggestedLineup({
+      slots: formation.slots,
+      current: slotAssignments,
+      playerIds: suggestion.playerIds,
+      goalkeeperId: suggestion.goalkeeperId,
+      players: positioned,
+    })
+    const nextIds = new Set(Object.values(next).filter((id): id is string => Boolean(id)))
+    for (const playerId of assignedPlayerIds) {
+      if (!nextIds.has(playerId)) onRemoveStarter(playerId)
+    }
+    for (const playerId of chosen) {
+      if (!nextIds.has(playerId)) onRemoveStarter(playerId)
+    }
+    for (const [slotId, playerId] of Object.entries(next)) {
+      if (!playerId) continue
+      const slot = formation.slots.find((entry) => entry.id === slotId)
+      if (!slot) continue
+      onAssignStarter(playerId, slot.role, resolveSlotLabel(slot, slotLabelOverrides))
+    }
+    setSlotAssignments(next)
+    publishAssignments(next)
+    setSelectedPlayerId(null)
+    setSelectedSlotId(null)
+  }, [
+    assignedPlayerIds,
+    formation,
+    onAssignStarter,
+    onRemoveStarter,
+    players,
+    publishAssignments,
+    slotAssignments,
+    slotLabelOverrides,
+    suggestion,
+  ])
+
+  const assistChips = useCallback(
+    (group: HalftimeSuggestionPlayer[], markKeeper: boolean): HalftimeAssistChip[] =>
+      group.map((player) => {
+        const source = players.find((entry) => entry.id === player.id)
+        const minutesLabel =
+          source?.fieldSeconds != null && source.gkSeconds != null
+            ? formatPlayingTimeBarLabel(source.fieldSeconds, source.gkSeconds)
+            : `${Math.floor(Math.max(0, player.playedSeconds) / 60)}m`
+        return {
+          id: player.id,
+          name: player.name,
+          minutesLabel,
+          didNotStart: player.didNotStart,
+          inGoal: markKeeper && player.id === suggestion?.goalkeeperId,
+        }
+      }),
+    [players, suggestion?.goalkeeperId],
+  )
+
+  const showSuggestion =
+    suggestion != null &&
+    (suggestion.playerIds.length > 0 || suggestion.comeOff.length > 0 || suggestion.bringOn.length > 0)
+
   return (
     <section
       aria-label={title}
@@ -652,15 +804,38 @@ export function TacticalPitchLineup({
           <Users className="size-5 text-athletic" />
           {title}
         </h2>
-        <span
-          className={cn(
-            'rounded px-2 py-0.5 text-xs font-bold',
-            starterCount > maxFieldPlayers ? 'bg-danger/20 text-danger' : 'bg-secondary text-muted-foreground',
-          )}
-        >
-          On field {starterCount}/{maxFieldPlayers}
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          {halftimeAssist ? (
+            <button
+              type="button"
+              onClick={clearField}
+              disabled={starterCount === 0}
+              className="min-h-11 touch-manipulation rounded-lg border-2 border-border bg-secondary px-3 text-xs font-black uppercase tracking-wide text-foreground active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              Clear field
+            </button>
+          ) : null}
+          <span
+            className={cn(
+              'rounded px-2 py-0.5 text-xs font-bold',
+              starterCount > maxFieldPlayers ? 'bg-danger/20 text-danger' : 'bg-secondary text-muted-foreground',
+            )}
+          >
+            On field {starterCount}/{maxFieldPlayers}
+          </span>
+        </div>
       </div>
+
+      {showSuggestion && suggestion ? (
+        <HalftimeLineupAssist
+          bringOn={assistChips(suggestion.bringOn, true)}
+          comeOff={assistChips(suggestion.comeOff, false)}
+          unchanged={suggestion.unchanged}
+          keeperStays={suggestion.goalkeeperStays}
+          canApply={!suggestion.unchanged && suggestion.playerIds.length > 0}
+          onApply={applySuggestion}
+        />
+      ) : null}
 
       <div className="shrink-0">
         <label
@@ -840,6 +1015,7 @@ export function TacticalPitchLineup({
                       }
                       markOutLabel={onMarkOut ? 'Out' : undefined}
                       enableDrag
+                      recommendNext={bringOnIds.has(player.id)}
                     />
                   </li>
                 ))}
