@@ -84,9 +84,9 @@ type FormationPitchProps = {
    */
   children?: ReactNode
   className?: string
-  /** Live match: cap the phone pitch near 42dvh so the bench stays on screen. */
+  /** Live match: shrink the phone pitch while keeping 3:4 proportions. */
   capPhonePitch?: boolean
-  /** Classes for the pitch column wrapper (live phone frame). */
+  /** Classes for the pitch column wrapper. */
   pitchFrameClassName?: string
 }
 
@@ -688,10 +688,7 @@ export function FormationPitch({
   }
 
   const pitch = (
-    <div
-      ref={pitchSurfaceRef}
-      className={capPhonePitch ? 'h-full w-full md:h-auto' : undefined}
-    >
+    <div ref={pitchSurfaceRef}>
       <SoccerPitchSurface capPhoneHeight={capPhonePitch}>
         {pitchSlots.map((slot) => {
           const playerId = slotAssignments[slot.id] ?? null
@@ -730,13 +727,7 @@ export function FormationPitch({
 
   const content = (
     <div className={cn(className)}>
-      <div className={cn('min-w-0 shrink-0', pitchFrameClassName)}>
-        {capPhonePitch ? (
-          <div className="absolute inset-0 md:static">{pitch}</div>
-        ) : (
-          pitch
-        )}
-      </div>
+      <div className={cn('min-w-0', pitchFrameClassName)}>{pitch}</div>
       {children}
     </div>
   )

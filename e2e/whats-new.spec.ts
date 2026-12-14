@@ -33,13 +33,18 @@ test.describe('coach whats new', () => {
     await unread.click()
 
     await expect(page.getByRole('heading', { name: /what.?s new/i })).toBeVisible()
-    await expect(page.getByText('Bench players due to come on')).toBeVisible()
-    await expect(page.getByText('Halftime in one tap')).toBeVisible()
-    await expect(page.getByText('Edit goals and share the pitch')).toBeVisible()
+    await expect(
+      page.getByRole('heading', { name: /iphone live pitch stays usable/i }),
+    ).toBeVisible()
+    await expect(page.getByRole('heading', { name: /bench players due to come on/i })).toBeVisible()
+    await expect(page.getByRole('heading', { name: /halftime in one tap/i })).toBeVisible()
+    await expect(page.getByText(/tall scoreboard no longer crushes the pitch/i)).toBeVisible()
     await expect(page.getByText(/turns amber when they need to come on soon/i)).toBeVisible()
     await expect(page.getByText(/clear the whole pitch/i)).toBeVisible()
-    await expect(page.getByText(/change the scorer, assist, or minute/i)).toBeVisible()
-    await expect(page.getByText('Recaps and the club hub')).toHaveCount(0)
+    await expect(page.getByRole('heading', { name: /edit goals and share the pitch/i })).toHaveCount(
+      0,
+    )
+    await expect(page.getByRole('heading', { name: /recaps and the club hub/i })).toHaveCount(0)
     await expect(page.getByRole('link', { name: /see all updates/i })).toBeVisible()
     await expect(page.getByText('Parent Hub that keeps up')).toHaveCount(0)
     await expect(page.getByText('Named formations and fair minutes')).toHaveCount(0)
@@ -49,17 +54,24 @@ test.describe('coach whats new', () => {
     await page.getByRole('link', { name: /see all updates/i }).click()
     await expect(page).toHaveURL(/\/changelog\/?$/)
     await expect(page.getByRole('heading', { name: /what.?s new/i })).toBeVisible()
-    await expect(page.getByText('Bench players due to come on')).toBeVisible()
-    await expect(page.getByText('Halftime in one tap')).toBeVisible()
-    await expect(page.getByText('Parent Hub that keeps up')).toBeVisible()
-    await expect(page.getByText('Named formations and fair minutes')).toBeVisible()
-    await expect(page.getByText('Confirm an early whistle')).toBeVisible()
-    await expect(page.getByText('Scheduling and full game time')).toBeVisible()
-    await expect(page.getByText('Smoother game days')).toBeVisible()
-    await expect(page.getByText('Recaps you can trust')).toBeVisible()
-    await expect(page.getByText('Clearer sideline')).toBeVisible()
-    await expect(page.getByText('Faster live match')).toBeVisible()
-    await expect(page.getByText('Parent Hub recaps')).toBeVisible()
+    await expect(
+      page.getByRole('heading', { name: /iphone live pitch stays usable/i }),
+    ).toBeVisible()
+    await expect(page.getByRole('heading', { name: /bench players due to come on/i })).toBeVisible()
+    await expect(page.getByRole('heading', { name: /halftime in one tap/i })).toBeVisible()
+    await expect(page.getByRole('heading', { name: /parent hub that keeps up/i })).toBeVisible()
+    await expect(
+      page.getByRole('heading', { name: /named formations and fair minutes/i }),
+    ).toBeVisible()
+    await expect(page.getByRole('heading', { name: /confirm an early whistle/i })).toBeVisible()
+    await expect(
+      page.getByRole('heading', { name: /scheduling and full game time/i }),
+    ).toBeVisible()
+    await expect(page.getByRole('heading', { name: /smoother game days/i })).toBeVisible()
+    await expect(page.getByRole('heading', { name: /recaps you can trust/i })).toBeVisible()
+    await expect(page.getByRole('heading', { name: /clearer sideline/i })).toBeVisible()
+    await expect(page.getByRole('heading', { name: /faster live match/i })).toBeVisible()
+    await expect(page.getByRole('heading', { name: /parent hub recaps/i })).toBeVisible()
 
     await page.getByRole('button', { name: 'Back to home' }).click()
     await expect(page.getByRole('button', { name: /^what's new$/i })).toBeVisible()

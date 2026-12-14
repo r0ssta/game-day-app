@@ -3860,24 +3860,22 @@ function CoachDashboardScreen({
         otherStaff={otherStaff}
       />
 
-      <div className={`${APP_CONTAINER} flex min-h-0 flex-1 flex-col gap-2 overflow-hidden pt-3 pb-40 md:block md:space-y-6 md:overflow-y-auto md:overscroll-y-contain md:pt-5 md:pb-44`}>
-        <div className="flex shrink-0 flex-col gap-3 empty:hidden md:contents">
-          {ENABLE_QA_SPEED ? (
-            <QaSpeedControls speed={qaSpeedMultiplier} onSpeedChange={setQaSpeedMultiplier} />
-          ) : null}
+      <div className={`${APP_CONTAINER} min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-y-contain pt-3 pb-40 md:space-y-6 md:pt-5 md:pb-44`}>
+        {ENABLE_QA_SPEED ? (
+          <QaSpeedControls speed={qaSpeedMultiplier} onSpeedChange={setQaSpeedMultiplier} />
+        ) : null}
 
-          {ENABLE_STAT_TRACKER && matchId ? (
-            <SidelineStatsPanel matchId={matchId} players={players} />
-          ) : null}
+        {ENABLE_STAT_TRACKER && matchId ? (
+          <SidelineStatsPanel matchId={matchId} players={players} />
+        ) : null}
 
-          {ENABLE_SUB_ASSISTANT ? (
-            <SubCountdownTimer
-              intervalSeconds={subIntervalSeconds}
-              running={running}
-              periodClockStarted={periodClockStarted}
-            />
-          ) : null}
-        </div>
+        {ENABLE_SUB_ASSISTANT ? (
+          <SubCountdownTimer
+            intervalSeconds={subIntervalSeconds}
+            running={running}
+            periodClockStarted={periodClockStarted}
+          />
+        ) : null}
 
         <LiveTacticalPitch
           ref={livePitchRef}

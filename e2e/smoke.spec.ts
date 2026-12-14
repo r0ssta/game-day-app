@@ -1,10 +1,10 @@
 import { expect, test } from '@playwright/test'
 
-const HUB_SLUG = 'blitz'
+const HUB_SLUG = 'viv-u12-dasher'
 const HUB_PATH = `/hub/${HUB_SLUG}`
 
 test.describe('smoke', () => {
-  test('Parent Hub /hub/blitz opens club hub focused on Blitz', async ({ page }) => {
+  test('Parent Hub /hub/viv-u12-dasher opens club hub focused on Dasher', async ({ page }) => {
     const pageErrors: Error[] = []
     page.on('pageerror', (error) => {
       pageErrors.push(error)
@@ -16,7 +16,7 @@ test.describe('smoke', () => {
 
     // Legacy team slug resolves into the club Parent Hub, focused on that team.
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
-    await expect(page.getByRole('heading', { name: /blitz/i })).toBeVisible({ timeout: 20_000 })
+    await expect(page.getByRole('heading', { name: /dasher/i })).toBeVisible({ timeout: 20_000 })
     await expect(page.getByText('Loading club…')).toHaveCount(0)
     await expect(page.getByText('Loading team…')).toHaveCount(0)
     await expect(page.locator('p.text-danger')).toHaveCount(0)
@@ -32,7 +32,7 @@ test.describe('smoke', () => {
     )
   })
 
-  test('dynamic manifest /api/manifest?slug=blitz returns team start_url', async ({
+  test('dynamic manifest /api/manifest?slug=viv-u12-dasher returns team start_url', async ({
     request,
     baseURL,
   }) => {
@@ -62,7 +62,7 @@ test.describe('smoke', () => {
     expect(String(manifest.id || '')).toContain(expectedPath)
   })
 
-  test('cached Parent Hub API /api/hub/blitz returns team payload', async ({ request }) => {
+  test('cached Parent Hub API /api/hub/viv-u12-dasher returns team payload', async ({ request }) => {
     const response = await request.get(`/api/hub/${HUB_SLUG}`)
     expect(response.ok(), `hub api status ${response.status()}`).toBeTruthy()
     const payload = (await response.json()) as {
