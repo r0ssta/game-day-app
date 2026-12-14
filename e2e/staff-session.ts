@@ -121,37 +121,36 @@ export type E2eTestMatch = {
   bench: E2eTestPlayer
 }
 
+/**
+ * Staff writes run against Dasher while Winter Indoor is the active season.
+ * Blitz still only has a Fall roster, and the CI team secret still names Blitz.
+ */
+const E2E_TEAM_SLUG = 'viv-u12-dasher'
+
 async function resolveE2eTeam(
   supabase: SupabaseClient,
-): Promise<{ id: string; name: string; slug: string } | { skip: string }> {
-  const teamId = process.env.E2E_TEAM_ID?.trim()
-  const teamSlug = process.env.E2E_TEAM_SLUG?.trim()
-  if (!teamId && !teamSlug) {
-    return {
-      skip: 'Set E2E_TEAM_ID or E2E_TEAM_SLUG so writes do not hit the first active team',
-    }
-  }
-
-  let query = supabase.from('teams').select('id, name, slug').eq('active_status', true)
-  query = teamId ? query.eq('id', teamId) : query.eq('slug', teamSlug)
-  const { data, error } = await query.maybeSingle()
+): Promise<{ id: string; name: string; slug: string; clubId: string } | { skip: string }> {
+  const { data, error } = await supabase
+    .from('teams')
+    .select('id, name, slug, club_id')
+    .eq('active_status', true)
+    .eq('slug', E2E_TEAM_SLUG)
+    .maybeSingle()
   if (error) return { skip: `Could not load e2e team: ${error.message}` }
-  if (!data?.id) {
-    return {
-      skip: teamId
-        ? `No active team for E2E_TEAM_ID=${teamId}`
-        : `No active team for E2E_TEAM_SLUG=${teamSlug}`,
-    }
+  if (!data?.id || !data.club_id) {
+    return { skip: `No active team for slug ${E2E_TEAM_SLUG}` }
   }
   return {
     id: data.id as string,
     name: String(data.name || 'E2E Team'),
-    slug: String(data.slug || teamSlug || ''),
+    slug: String(data.slug || E2E_TEAM_SLUG),
+    clubId: data.club_id as string,
   }
 }
 
 async function resolveE2eSeason(
   supabase: SupabaseClient,
+  clubId: string,
 ): Promise<{ id: string } | { skip: string }> {
   const seasonId = process.env.E2E_SEASON_ID?.trim()
   if (seasonId) {
@@ -159,13 +158,19 @@ async function resolveE2eSeason(
       .from('seasons')
       .select('id')
       .eq('id', seasonId)
+      .eq('club_id', clubId)
       .maybeSingle()
     if (error) return { skip: `Could not load E2E_SEASON_ID: ${error.message}` }
     if (!data?.id) return { skip: `No season for E2E_SEASON_ID=${seasonId}` }
     return { id: data.id as string }
   }
 
-  const { data, error } = await supabase.from('seasons').select('id').eq('status', 'active').limit(1)
+  const { data, error } = await supabase
+    .from('seasons')
+    .select('id')
+    .eq('status', 'active')
+    .eq('club_id', clubId)
+    .limit(1)
   if (error) return { skip: `Could not load an active season: ${error.message}` }
   const id = data?.[0]?.id as string | undefined
   if (!id) return { skip: 'No active season visible to this staff user' }
@@ -202,7 +207,7 @@ export async function createE2eTestMatch(
 ): Promise<E2eTestMatch | { skip: string }> {
   const team = await resolveE2eTeam(supabase)
   if ('skip' in team) return team
-  const season = await resolveE2eSeason(supabase)
+  const season = await resolveE2eSeason(supabase, team.clubId)
   if ('skip' in season) return season
   const players = await resolveE2ePlayers(supabase, team.id, season.id)
   if ('skip' in players) return players
