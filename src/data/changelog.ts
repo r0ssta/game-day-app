@@ -11,6 +11,14 @@ export type ChangelogRelease = {
 /** Newest release first. `version` is compared to `last_seen_version`. */
 export const CHANGELOG: ChangelogRelease[] = [
   {
+    version: '2026.12.13.3',
+    date: 'December 13, 2026',
+    title: 'iPhone live pitch stays usable',
+    features: [
+      'During a live match on a phone, the field keeps its shape and the page can scroll again, so a tall scoreboard no longer crushes the pitch or traps the bench',
+    ],
+  },
+  {
     version: '2026.12.13.2',
     date: 'December 13, 2026',
     title: 'Bench players due to come on',

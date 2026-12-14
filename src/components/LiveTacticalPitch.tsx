@@ -807,7 +807,7 @@ export const LiveTacticalPitch = forwardRef<LiveTacticalPitchHandle, LiveTactica
     const selectedPlayer = selection ? playerById.get(selection.playerId) : null
 
     return (
-      <div className="flex min-h-0 flex-1 flex-col gap-2 md:block md:flex-none md:space-y-4">
+      <div className="space-y-2 md:space-y-4">
         <TacticBoardEntry
           teamId={teamId ?? null}
           matchId={matchId}
@@ -816,7 +816,7 @@ export const LiveTacticalPitch = forwardRef<LiveTacticalPitchHandle, LiveTactica
           className="hidden md:flex"
         />
 
-        <div className="grid shrink-0 grid-cols-[minmax(0,1fr)_auto_minmax(4.5rem,1.4fr)_auto] items-center gap-2 md:grid-cols-[minmax(0,1fr)_auto]">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(4.5rem,1.4fr)_auto] items-center gap-2 md:grid-cols-[minmax(0,1fr)_auto]">
           <h2 className="flex min-w-0 items-center gap-1 font-display text-xs font-bold uppercase tracking-wide text-neon md:gap-2 md:text-xl">
             <Users className="size-4 shrink-0 md:size-5" />
             <span className="truncate">Live Formation</span>
@@ -872,25 +872,27 @@ export const LiveTacticalPitch = forwardRef<LiveTacticalPitchHandle, LiveTactica
         </p>
 
         {selection && selectedPlayer ? (
-          <div className="hidden shrink-0 flex-wrap items-center gap-2 rounded-xl border border-neon/40 bg-neon/10 px-3 py-2 md:flex">
+          <div className="flex flex-wrap items-center gap-2 rounded-xl border border-neon/40 bg-neon/10 px-3 py-2">
             <p className="min-w-0 flex-1 text-xs font-semibold text-foreground">
               Selected{' '}
               <span className="font-bold">
                 {formatPlayerLabel(selectedPlayer, sidelineNameMap)}
               </span>
-              — tap a slot to move, or substitute.
+              <span className="md:hidden"> — tap a bench player to swap in.</span>
+              <span className="hidden md:inline"> — tap a slot to move, or substitute.</span>
             </p>
             <button
               type="button"
               onClick={openSubstituteForSelection}
-              className="min-h-10 shrink-0 touch-manipulation rounded-lg bg-neon px-3 py-2 text-xs font-black uppercase tracking-wide text-neon-foreground active:scale-[0.98]"
+              className="min-h-11 shrink-0 touch-manipulation rounded-lg bg-neon px-3 py-2 text-xs font-black uppercase tracking-wide text-neon-foreground active:scale-[0.98]"
             >
-              Substitute
+              <span className="md:hidden">Sub</span>
+              <span className="hidden md:inline">Substitute</span>
             </button>
             <button
               type="button"
               onClick={() => setSelection(null)}
-              className="min-h-10 shrink-0 touch-manipulation rounded-lg border border-border bg-card px-3 py-2 text-xs font-bold uppercase tracking-wide text-muted-foreground active:scale-[0.98]"
+              className="min-h-11 shrink-0 touch-manipulation rounded-lg border border-border bg-card px-3 py-2 text-xs font-bold uppercase tracking-wide text-muted-foreground active:scale-[0.98]"
             >
               Cancel
             </button>
@@ -927,31 +929,6 @@ export const LiveTacticalPitch = forwardRef<LiveTacticalPitchHandle, LiveTactica
           pitchFrameClassName={LIVE_PITCH_FRAME}
           className={LIVE_PITCH_BENCH_LAYOUT}
         >
-          {selection && selectedPlayer ? (
-            <div className="z-20 -mt-14 mb-1 flex shrink-0 items-center gap-2 rounded-xl border border-neon/40 bg-background/95 px-2.5 py-1.5 shadow-lg md:hidden">
-              <p className="min-w-0 flex-1 truncate text-xs font-semibold text-foreground">
-                <span className="font-bold">
-                  {formatPlayerLabel(selectedPlayer, sidelineNameMap)}
-                </span>
-                {' '}
-                — tap a bench player to swap in.
-              </p>
-              <button
-                type="button"
-                onClick={openSubstituteForSelection}
-                className="min-h-11 shrink-0 touch-manipulation rounded-lg bg-neon px-2.5 py-2 text-[11px] font-black uppercase tracking-wide text-neon-foreground active:scale-[0.98]"
-              >
-                Sub
-              </button>
-              <button
-                type="button"
-                onClick={() => setSelection(null)}
-                className="min-h-11 shrink-0 touch-manipulation rounded-lg border border-border bg-card px-2.5 py-2 text-[11px] font-bold uppercase tracking-wide text-muted-foreground active:scale-[0.98]"
-              >
-                Cancel
-              </button>
-            </div>
-          ) : null}
           <div className={LIVE_PITCH_BENCH_SIDEBAR}>
             <div className="rounded-xl border-2 border-dashed border-border bg-secondary/20 p-2 md:p-3">
               <div className="mb-2 flex items-center justify-between">
